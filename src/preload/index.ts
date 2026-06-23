@@ -2,6 +2,11 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
 // 允许的 invoke channels 白名单
 const validInvokeChannels = [
+  // TianTi
+  'tiantiGetState',
+  'tiantiLogin',
+  'tiantiLogout',
+  'tiantiOpenExternal',
   // Mihomo API
   'mihomoVersion',
   'mihomoCloseConnection',

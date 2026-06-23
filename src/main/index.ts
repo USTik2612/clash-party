@@ -37,6 +37,7 @@ import {
   getSystemLanguage
 } from './lifecycle'
 import { configurePortableUserData } from './utils/dirs'
+import { tiantiShouldStartCoreOnLaunch } from './tianti/runtime'
 
 function getWindowsPowerShellMajorVersion(): number | null {
   const registryKeys = [
@@ -135,69 +136,61 @@ app.on('open-url', async (_event, url) => {
 const initPromise = (async () => {
   await initBasic()
 
-  const adminPromise: Promise<boolean> =
-    process.platform === 'win32' ? checkAdminPrivileges().catch(() => false) : Promise.resolve(true)
-
-  const appConfigPromise = (async () => {
-    try {
-      const cfg = await getAppConfig()
-      if (!cfg.language) {
-        const systemLanguage = getSystemLanguage()
-        await patchAppConfig({ language: systemLanguage })
-        cfg.language = systemLanguage
-      }
-      await initI18n({ lng: cfg.language })
-      return cfg
-    } catch (e) {
-      safeShowErrorBox('common.error.initFailed', `${e}`)
-      app.quit()
-      throw e
+  try {
+    const cfg = await getAppConfig()
+    if (!cfg.language) {
+      const systemLanguage = getSystemLanguage()
+      await patchAppConfig({ language: systemLanguage })
+      cfg.language = systemLanguage
     }
-  })()
-
-  await adminPromise
-  await initAdminStatus()
-
-  if (process.platform === 'win32') {
-    const isAdmin = await adminPromise
-    if (!isAdmin) {
-      try {
-        const hasHighPrivilegeCore = await checkHighPrivilegeCore()
-        if (hasHighPrivilegeCore) {
-          try {
-            await appConfigPromise
-          } catch {
-            await initI18n({ lng: 'zh-CN' })
-          }
-          const choice = dialog.showMessageBoxSync({
-            type: 'warning',
-            title: i18next.t('core.highPrivilege.title'),
-            message: i18next.t('core.highPrivilege.message'),
-            buttons: [i18next.t('common.confirm'), i18next.t('common.cancel')],
-            defaultId: 0,
-            cancelId: 1
-          })
-
-          if (choice === 0) {
-            try {
-              await restartAsAdmin(false)
-              app.exit(0)
-            } catch (error) {
-              safeShowErrorBox('common.error.adminRequired', `${error}`)
-              app.exit(1)
-            }
-          } else {
-            app.exit(0)
-          }
-        }
-      } catch (e) {
-        mainLogger.error('Failed to check high privilege core', e)
-      }
-    }
+    await initI18n({ lng: cfg.language })
+    return cfg
+  } catch (e) {
+    safeShowErrorBox('common.error.initFailed', `${e}`)
+    app.quit()
+    throw e
   }
-
-  return appConfigPromise
 })()
+
+async function prepareCoreStartupPrivileges(): Promise<boolean> {
+  if (process.platform !== 'win32') return true
+
+  const isAdmin = await checkAdminPrivileges().catch(() => false)
+  await initAdminStatus()
+  if (isAdmin) return true
+
+  try {
+    const hasHighPrivilegeCore = await checkHighPrivilegeCore()
+    if (!hasHighPrivilegeCore) return true
+
+    const choice = dialog.showMessageBoxSync({
+      type: 'warning',
+      title: i18next.t('core.highPrivilege.title'),
+      message: i18next.t('core.highPrivilege.message'),
+      buttons: [i18next.t('common.confirm'), i18next.t('common.cancel')],
+      defaultId: 0,
+      cancelId: 1
+    })
+
+    if (choice === 0) {
+      try {
+        await restartAsAdmin(false)
+        app.exit(0)
+        return false
+      } catch (error) {
+        safeShowErrorBox('common.error.adminRequired', `${error}`)
+        app.exit(1)
+        return false
+      }
+    }
+
+    app.exit(0)
+    return false
+  } catch (e) {
+    mainLogger.error('Failed to check high privilege core', e)
+    return true
+  }
+}
 
 app.whenReady().then(async () => {
   electronApp.setAppUserModelId('party.mihomo.app')
@@ -211,48 +204,62 @@ app.whenReady().then(async () => {
   registerIpcMainHandlers()
 
   const createWindowPromise = createWindow()
-  const runtimeInitPromise = init().catch((error) => {
-    mainLogger.error('Failed to initialize background services', error)
-  })
+  const shouldStartCore = await tiantiShouldStartCoreOnLaunch()
+  const runtimeInitPromise = shouldStartCore
+    ? init().catch((error) => {
+        mainLogger.error('Failed to initialize background services', error)
+      })
+    : Promise.resolve()
 
   let coreStarted = false
-  const coreStartPromise = (async (): Promise<void> => {
-    try {
-      initCoreWatcher()
-      const startPromises = await startCore()
-      if (startPromises.length > 0) {
-        startPromises[0].then(async () => {
-          await Promise.allSettled([
-            initProfileUpdater().catch((e) => mainLogger.warn('Failed to init profile updater', e)),
-            initWebdavBackupScheduler().catch((e) =>
-              mainLogger.warn('Failed to init webdav backup scheduler', e)
-            ),
-            checkAdminRestartForTun().catch((e) =>
-              mainLogger.warn('Failed admin-restart-for-tun follow-up', e)
-            )
-          ])
-        })
-      }
-      coreStarted = true
-    } catch (e) {
-      safeShowErrorBox('mihomo.error.coreStartFailed', `${e}`)
-    }
-  })()
+  const coreStartPromise = shouldStartCore
+    ? (async (): Promise<void> => {
+        if (!(await prepareCoreStartupPrivileges())) return
 
-  const monitorPromise = (async (): Promise<void> => {
-    try {
-      await startMonitor()
-    } catch {
-      // ignore
-    }
-  })()
+        try {
+          initCoreWatcher()
+          const startPromises = await startCore()
+          if (startPromises.length > 0) {
+            startPromises[0].then(async () => {
+              await Promise.allSettled([
+                initProfileUpdater().catch((e) =>
+                  mainLogger.warn('Failed to init profile updater', e)
+                ),
+                initWebdavBackupScheduler().catch((e) =>
+                  mainLogger.warn('Failed to init webdav backup scheduler', e)
+                ),
+                checkAdminRestartForTun().catch((e) =>
+                  mainLogger.warn('Failed admin-restart-for-tun follow-up', e)
+                )
+              ])
+            })
+          }
+          coreStarted = true
+        } catch (e) {
+          safeShowErrorBox('mihomo.error.coreStartFailed', `${e}`)
+        }
+      })()
+    : Promise.resolve()
+
+  const monitorPromise = shouldStartCore
+    ? (async (): Promise<void> => {
+        try {
+          await startMonitor()
+        } catch {
+          // ignore
+        }
+      })()
+    : Promise.resolve()
 
   await createWindowPromise
 
-  void startSubStoreServices().catch((e) =>
-    mainLogger.warn('Failed to start sub-store services', e)
-  )
-
+  if (shouldStartCore) {
+    void startSubStoreServices().catch((e) =>
+      mainLogger.warn('Failed to start sub-store services', e)
+    )
+  } else {
+    mainLogger.info('No TianTi session found; skipping network core startup')
+  }
   const { showFloatingWindow: showFloating = false, disableTray = false } = appConfig
   const uiTasks: Promise<void>[] = [initShortcut()]
 

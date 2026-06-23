@@ -49,6 +49,7 @@ import {
   themesDir
 } from './dirs'
 import { initLogger } from './logger'
+import { shouldRunBlindMihomoProcessCleanup } from './process-safety'
 
 let isInitBasicCompleted = false
 let isRuntimeFilesCompleted = false
@@ -147,6 +148,7 @@ async function initConfig(): Promise<void> {
 }
 
 async function killOldMihomoProcesses(): Promise<void> {
+  if (!shouldRunBlindMihomoProcessCleanup()) return
   if (process.platform !== 'win32') return
 
   try {

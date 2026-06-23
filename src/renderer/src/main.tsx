@@ -16,6 +16,8 @@ import { ProfileConfigProvider } from './hooks/use-profile-config'
 import { RulesProvider } from './hooks/use-rules'
 import { GroupsProvider } from './hooks/use-groups'
 import { ToastProvider } from './components/base/toast'
+import TiantiAuthGate from './components/tianti/tianti-auth-gate'
+import { TiantiSessionProvider } from './hooks/use-tianti-session'
 import './i18n'
 
 let F12Count = 0
@@ -49,21 +51,25 @@ init().then(() => {
         <NextThemesProvider attribute="class" enableSystem defaultTheme="dark">
           <BaseErrorBoundary>
             <HashRouter>
-              <AppConfigProvider>
-                <ControledMihomoConfigProvider>
-                  <ProfileConfigProvider>
-                    <OverrideConfigProvider>
-                      <GroupsProvider>
-                        <RulesProvider>
-                          <ToastProvider>
-                            <App />
-                          </ToastProvider>
-                        </RulesProvider>
-                      </GroupsProvider>
-                    </OverrideConfigProvider>
-                  </ProfileConfigProvider>
-                </ControledMihomoConfigProvider>
-              </AppConfigProvider>
+              <TiantiSessionProvider>
+                <TiantiAuthGate>
+                  <AppConfigProvider>
+                    <ControledMihomoConfigProvider>
+                      <ProfileConfigProvider>
+                        <OverrideConfigProvider>
+                          <GroupsProvider>
+                            <RulesProvider>
+                              <ToastProvider>
+                                <App />
+                              </ToastProvider>
+                            </RulesProvider>
+                          </GroupsProvider>
+                        </OverrideConfigProvider>
+                      </ProfileConfigProvider>
+                    </ControledMihomoConfigProvider>
+                  </AppConfigProvider>
+                </TiantiAuthGate>
+              </TiantiSessionProvider>
             </HashRouter>
           </BaseErrorBoundary>
         </NextThemesProvider>

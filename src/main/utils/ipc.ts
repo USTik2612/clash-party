@@ -129,6 +129,7 @@ import { getIconDataURL } from './icon'
 import { getAppName } from './appName'
 import { logDir, rulePath } from './dirs'
 import { installMihomoCore, getGitHubTags, clearVersionCache } from './github'
+import { tiantiGetState, tiantiLogin, tiantiLogout, tiantiOpenExternal } from '../tianti/runtime'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AsyncFn = (...args: any[]) => Promise<any>
@@ -219,6 +220,11 @@ async function setTitleBarOverlay(overlay: Electron.TitleBarOverlayOptions): Pro
 }
 
 const asyncHandlers: Record<string, AsyncFn> = {
+  // TianTi
+  tiantiGetState,
+  tiantiLogin,
+  tiantiLogout,
+  tiantiOpenExternal,
   // Mihomo API
   mihomoVersion,
   mihomoCloseConnection,

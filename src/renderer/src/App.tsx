@@ -34,6 +34,7 @@ import { TitleBarOverlayOptions } from 'electron'
 import SubStoreCard from '@renderer/components/sider/substore-card'
 import NetworkCard from '@renderer/components/sider/network-card'
 import UsageCard from '@renderer/components/sider/usage-card'
+import TiantiAccountPanel from '@renderer/components/tianti/tianti-account-panel'
 import { useTrafficLogger } from '@renderer/hooks/use-traffic-logger'
 import { createTourDriver, getDriver, startTourIfNeeded } from '@renderer/utils/tour'
 import 'driver.js/dist/driver.css'
@@ -198,6 +199,7 @@ const App: React.FC = () => {
           </div>
           <div className="h-[calc(100%-110px)] overflow-y-auto no-scrollbar">
             <div className="h-full w-full flex flex-col gap-2">
+              <TiantiAccountPanel iconOnly={true} />
               {order.map((key) => {
                 const Component = componentMap[key]
                 return <Component key={key} iconOnly={true} />
@@ -250,6 +252,7 @@ const App: React.FC = () => {
           <div className="mt-2 mx-2">
             <OutboundModeSwitcher />
           </div>
+          <TiantiAccountPanel />
           <div style={{ overflowX: 'clip' }}>
             <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={onDragEnd}>
               <div className="grid grid-cols-2 gap-2 m-2">

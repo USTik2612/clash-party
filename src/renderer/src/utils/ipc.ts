@@ -12,8 +12,31 @@ async function invoke<T>(channel: string, ...args: unknown[]): Promise<T> {
   return checkIpcError<T>(response)
 }
 
+export interface TiantiClientState {
+  signedIn: boolean
+  profile: {
+    brand: { name: 'TianTi'; accent: string; logo: string }
+    support: { email: string }
+    version: { current: string }
+    urls: { portal: string; register: string; forgot_password: string; renew: string }
+  }
+  session: null | {
+    accessToken: string
+    refreshToken: string
+    expiresAt: string
+    updatedAt: string
+    account: Record<string, unknown>
+    announcements: Array<{ title: string; content: string }>
+  }
+}
+
 // IPC API 类型定义
 interface IpcApi {
+  // TianTi
+  tiantiGetState: () => Promise<TiantiClientState>
+  tiantiLogin: (email: string, password: string) => Promise<TiantiClientState>
+  tiantiLogout: () => Promise<{ ok: true }>
+  tiantiOpenExternal: (url: string) => Promise<{ ok: true }>
   // Mihomo API
   mihomoVersion: () => Promise<IMihomoVersion>
   mihomoCloseConnection: (id: string) => Promise<void>
@@ -174,6 +197,11 @@ const ipc = new Proxy({} as IpcApi, {
 
 // 导出所有 IPC 方法
 export const {
+  // TianTi
+  tiantiGetState,
+  tiantiLogin,
+  tiantiLogout,
+  tiantiOpenExternal,
   // Mihomo API
   mihomoVersion,
   mihomoCloseConnection,
