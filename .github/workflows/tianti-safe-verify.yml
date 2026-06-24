@@ -1,0 +1,66 @@
+name: TianTi Safe Verify
+
+on:
+  push:
+    branches:
+      - tianti/main
+      - main
+      - master
+    paths:
+      - '.github/workflows/tianti-safe-verify.yml'
+      - 'electron.vite.config.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'scripts/**'
+      - 'src/**'
+  pull_request:
+    paths:
+      - '.github/workflows/tianti-safe-verify.yml'
+      - 'electron.vite.config.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'scripts/**'
+      - 'src/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tianti-safe-verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  safe-verify:
+    name: Safe verify (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - windows-latest
+          - macos-latest
+    env:
+      CI: true
+      TIANTI_DISABLE_AUTO_CORE_START: 'true'
+      TIANTI_DISABLE_SYSTEM_PROXY_SYNC: 'true'
+      TIANTI_ALLOW_BLIND_MIHOMO_CLEANUP: 'false'
+      TIANTI_ALLOW_PIPE_PROCESS_CLEANUP: 'false'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run TianTi safe verifier
+        run: pnpm run verify:safe
