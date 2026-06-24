@@ -73,6 +73,34 @@ test('TianTi desktop UI follows the approved GGDD-style V4 shell', () => {
     assert.match(simpleAppSource, new RegExp(token))
   }
 
+  const actionAssetDir = join(repoRoot, 'src/renderer/src/assets/tianti-actions')
+  for (const fileName of [
+    'phone-contact-svgrepo-com.svg',
+    'pay-circle-o-svgrepo-com.svg',
+    'log-out-svgrepo-com.svg'
+  ]) {
+    assert.equal(
+      existsSync(join(actionAssetDir, fileName)),
+      true,
+      `missing TianTi action icon: ${fileName}`
+    )
+  }
+
+  for (const token of [
+    "phoneContactIcon from '@renderer/assets/tianti-actions/phone-contact-svgrepo-com.svg'",
+    "renewActionIcon from '@renderer/assets/tianti-actions/pay-circle-o-svgrepo-com.svg'",
+    "logoutActionIcon from '@renderer/assets/tianti-actions/log-out-svgrepo-com.svg'",
+    'TianTiActionIcon',
+    'startContent={<TianTiActionIcon src={renewActionIcon} />}',
+    'startContent={<TianTiActionIcon src={phoneContactIcon} />}',
+    'startContent={<TianTiActionIcon src={logoutActionIcon} />}'
+  ]) {
+    assert.match(simpleAppSource, new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+  }
+
+  assert.equal(simpleAppSource.includes('startContent={<IoClose />}'), false)
+  assert.equal(simpleAppSource.includes('startContent={<MdOpenInNew />}'), false)
+
   assert.equal(simpleAppSource.includes('欢迎使用 TianTi'), false)
   assert.equal(simpleAppSource.includes('我的订阅情况'), false)
   assert.equal(simpleAppSource.includes('连接情况'), false)

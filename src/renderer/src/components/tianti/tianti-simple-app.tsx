@@ -1,4 +1,7 @@
 import { Button, Spinner } from '@heroui/react'
+import logoutActionIcon from '@renderer/assets/tianti-actions/log-out-svgrepo-com.svg'
+import renewActionIcon from '@renderer/assets/tianti-actions/pay-circle-o-svgrepo-com.svg'
+import phoneContactIcon from '@renderer/assets/tianti-actions/phone-contact-svgrepo-com.svg'
 import { useAppConfig } from '@renderer/hooks/use-app-config'
 import { useControledMihomoConfig } from '@renderer/hooks/use-controled-mihomo-config'
 import { useGroups } from '@renderer/hooks/use-groups'
@@ -16,7 +19,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AiOutlineGlobal } from 'react-icons/ai'
 import { FaCircleArrowDown, FaCircleArrowUp } from 'react-icons/fa6'
-import { IoClose, IoLink, IoRefresh } from 'react-icons/io5'
+import { IoLink, IoRefresh } from 'react-icons/io5'
 import { MdOpenInNew } from 'react-icons/md'
 import { TbDeviceIpadHorizontalBolt } from 'react-icons/tb'
 import { DEFAULT_ENABLE_TRAFFIC_LOGGER } from '../../../../shared/appConfig'
@@ -25,6 +28,19 @@ const modeOptions: Array<{ key: Extract<OutboundMode, 'rule' | 'global'>; label:
   { key: 'rule', label: '规则' },
   { key: 'global', label: '全局' }
 ]
+
+function TianTiActionIcon({ src }: { src: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="h-[17px] w-[17px] shrink-0 bg-current"
+      style={{
+        WebkitMask: `url(${src}) center / contain no-repeat`,
+        mask: `url(${src}) center / contain no-repeat`
+      }}
+    />
+  )
+}
 
 function asString(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value : null
@@ -47,7 +63,6 @@ function formatDate(value: unknown): string {
     day: '2-digit'
   })
 }
-
 
 function proxyDelay(proxy: IMihomoProxy | IMihomoGroup): string {
   const last = proxy.history?.[proxy.history.length - 1]?.delay
@@ -353,7 +368,7 @@ const TianTiSimpleApp: React.FC = () => {
           <Button
             className="app-nodrag mb-2 h-9 rounded-[12px] bg-[#0e2948] font-semibold text-[#ede9dc]"
             isDisabled={!profile?.urls.renew}
-            startContent={<MdOpenInNew />}
+            startContent={<TianTiActionIcon src={renewActionIcon} />}
             onPress={() => profile?.urls.renew && openExternal(profile.urls.renew)}
           >
             续费套餐
@@ -361,7 +376,7 @@ const TianTiSimpleApp: React.FC = () => {
           <Button
             className="app-nodrag mb-2 h-9 rounded-[12px] bg-[#0e2948] font-semibold text-[#ede9dc]"
             isDisabled={!profile?.urls.support}
-            startContent={<MdOpenInNew />}
+            startContent={<TianTiActionIcon src={phoneContactIcon} />}
             onPress={() => profile?.urls.support && openExternal(profile.urls.support)}
           >
             联系客服
@@ -369,7 +384,7 @@ const TianTiSimpleApp: React.FC = () => {
           <Button
             className="app-nodrag mb-2 h-9 rounded-[12px] bg-[#0e2948] font-semibold text-[#ede9dc]"
             isLoading={actionLoading}
-            startContent={<IoClose />}
+            startContent={<TianTiActionIcon src={logoutActionIcon} />}
             onPress={logout}
           >
             退出登录
