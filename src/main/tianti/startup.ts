@@ -12,3 +12,9 @@ export async function shouldStartCoreOnLaunch(
     return false
   }
 }
+
+export function shouldSyncSystemProxyOnLaunch(
+  env: Record<string, string | undefined> = process.env
+): boolean {
+  return env.TIANTI_DISABLE_SYSTEM_PROXY_SYNC !== 'true'
+}

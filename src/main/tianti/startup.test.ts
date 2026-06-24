@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { shouldStartCoreOnLaunch } from './startup'
+import { shouldStartCoreOnLaunch, shouldSyncSystemProxyOnLaunch } from './startup'
 import type { FileTianTiSessionStore, TianTiStoredSession } from './session-store'
 
-function createStore(session: TianTiStoredSession | null): Pick<FileTianTiSessionStore, 'loadSession'> {
+function createStore(
+  session: TianTiStoredSession | null
+): Pick<FileTianTiSessionStore, 'loadSession'> {
   return {
     async loadSession() {
       return session
@@ -62,4 +64,16 @@ test('fails closed when the local TianTi session cannot be read', async () => {
   }
 
   assert.equal(await shouldStartCoreOnLaunch(store), false)
+})
+test('skips startup system proxy sync when disabled by safe smoke env', () => {
+  assert.equal(
+    shouldSyncSystemProxyOnLaunch({
+      TIANTI_DISABLE_SYSTEM_PROXY_SYNC: 'true'
+    }),
+    false
+  )
+})
+
+test('allows startup system proxy sync by default for normal app launches', () => {
+  assert.equal(shouldSyncSystemProxyOnLaunch({}), true)
 })

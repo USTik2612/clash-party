@@ -47,6 +47,7 @@ export function createSafeSmokePlan({
   env.TIANTI_DISABLE_AUTO_CORE_START = 'true'
   env.TIANTI_ALLOW_BLIND_MIHOMO_CLEANUP = 'false'
   env.TIANTI_ALLOW_PIPE_PROCESS_CLEANUP = 'false'
+  env.TIANTI_DISABLE_SYSTEM_PROXY_SYNC = 'true'
   env.APPDATA = path.join(sandboxRoot, 'appdata')
   env.LOCALAPPDATA = path.join(sandboxRoot, 'localappdata')
   env.TEMP = tmpDir
@@ -102,6 +103,7 @@ export function formatSafeSmokePlan(plan) {
     '[safe-smoke] TIANTI_DISABLE_AUTO_CORE_START=true',
     '[safe-smoke] TIANTI_ALLOW_BLIND_MIHOMO_CLEANUP=false',
     '[safe-smoke] TIANTI_ALLOW_PIPE_PROCESS_CLEANUP=false',
+    '[safe-smoke] TIANTI_DISABLE_SYSTEM_PROXY_SYNC=true',
     '[safe-smoke] ELECTRON_RUN_AS_NODE removed from child env'
   ].join('\n')
 }

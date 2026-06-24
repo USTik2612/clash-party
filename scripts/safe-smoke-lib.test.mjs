@@ -20,6 +20,7 @@ test('safe smoke defaults to dry-run with isolated TianTi runtime env', () => {
   assert.equal(plan.env.TIANTI_DISABLE_AUTO_CORE_START, 'true')
   assert.equal(plan.env.TIANTI_ALLOW_BLIND_MIHOMO_CLEANUP, 'false')
   assert.equal(plan.env.TIANTI_ALLOW_PIPE_PROCESS_CLEANUP, 'false')
+  assert.equal(plan.env.TIANTI_DISABLE_SYSTEM_PROXY_SYNC, 'true')
   assert.equal(plan.env.ELECTRON_RUN_AS_NODE, undefined)
   assert.equal(plan.env.APPDATA, path.join('D:\\tmp\\tianti-safe-smoke', 'appdata'))
   assert.equal(plan.env.LOCALAPPDATA, path.join('D:\\tmp\\tianti-safe-smoke', 'localappdata'))

@@ -10,6 +10,7 @@ import {
   startSubStoreFrontendServer
 } from '../resolve/server'
 import { triggerSysProxy } from '../sys/sysproxy'
+import { shouldSyncSystemProxyOnLaunch } from '../tianti/startup'
 import {
   getAppConfig,
   getControledMihomoConfig,
@@ -461,18 +462,20 @@ export async function init(): Promise<void> {
 
   const initTasks: Promise<void>[] = [ensureRuntimeFiles(), startSSIDCheck()]
 
-  initTasks.push(
-    (async (): Promise<void> => {
-      try {
-        if (sysProxy.enable) {
-          await startPacServer()
+  if (shouldSyncSystemProxyOnLaunch()) {
+    initTasks.push(
+      (async (): Promise<void> => {
+        try {
+          if (sysProxy.enable) {
+            await startPacServer()
+          }
+          await triggerSysProxy(sysProxy.enable)
+        } catch {
+          // ignore
         }
-        await triggerSysProxy(sysProxy.enable)
-      } catch {
-        // ignore
-      }
-    })()
-  )
+      })()
+    )
+  }
 
   await Promise.all(initTasks)
   initDeeplink()
