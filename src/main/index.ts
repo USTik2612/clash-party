@@ -193,7 +193,7 @@ async function prepareCoreStartupPrivileges(): Promise<boolean> {
 }
 
 app.whenReady().then(async () => {
-  electronApp.setAppUserModelId('party.mihomo.app')
+  electronApp.setAppUserModelId('online.tianti.client')
 
   const appConfig = await initPromise
 

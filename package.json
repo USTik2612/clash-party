@@ -1,11 +1,14 @@
 {
-  "name": "mihomo-party",
+  "name": "tianti-client",
   "version": "1.9.6",
-  "description": "Clash Party",
+  "description": "TianTi desktop client",
   "type": "module",
   "main": "./out/main/index.js",
-  "author": "mihomo-party-org",
-  "homepage": "https://clashparty.org",
+  "author": "TianTi",
+  "homepage": "https://app.tianti.online",
+  "config": {
+    "electron_builder_binaries_mirror": "https://cdn.npmmirror.com/binaries/electron-builder-binaries/"
+  },
   "scripts": {
     "format": "prettier --write .",
     "format:check": "prettier --list-different .",
@@ -23,7 +26,7 @@
     "copy-legacy": "node scripts/copy-legacy-artifacts.mjs",
     "test-copy-legacy": "node scripts/test-copy-legacy.mjs",
     "smoke:safe": "node scripts/safe-smoke.mjs",
-    "test:tianti": "node --import tsx --test \"src/main/tianti/*.test.ts\" \"src/main/utils/runtime-files.test.ts\" \"src/main/utils/dirs.test.ts\" \"src/main/sys/proxy-ownership.test.ts\" \"scripts/safe-smoke-lib.test.mjs\" \"scripts/tianti-safe-verify-lib.test.mjs\"",
+    "test:tianti": "node --import tsx --test \"src/main/tianti/*.test.ts\" \"src/main/utils/runtime-files.test.ts\" \"src/main/utils/dirs.test.ts\" \"src/main/sys/proxy-ownership.test.ts\" \"scripts/safe-smoke-lib.test.mjs\" \"scripts/tianti-safe-verify-lib.test.mjs\" \"scripts/tianti-branding.test.mjs\"",
     "telegram": "node scripts/telegram.mjs release",
     "telegram:dev": "node scripts/telegram.mjs dev",
     "artifact": "node scripts/artifact.mjs",
