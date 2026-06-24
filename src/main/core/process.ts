@@ -3,6 +3,7 @@ import { promisify } from 'util'
 import { rm } from 'fs/promises'
 import { existsSync } from 'fs'
 import { managerLogger } from '../utils/logger'
+import { shouldRunWindowsNamedPipeProcessCleanup } from '../utils/process-safety'
 import { getAxios } from './mihomoApi'
 
 const execPromise = promisify(exec)
@@ -22,6 +23,8 @@ export async function cleanupSocketFile(): Promise<void> {
 
 // thorough=true 走 PowerShell 慢路径，仅在外部控制器监听冲突时使用
 export async function cleanupWindowsNamedPipes(thorough = false): Promise<void> {
+  if (!shouldRunWindowsNamedPipeProcessCleanup()) return
+
   if (!thorough) {
     try {
       const { stdout } = await execFilePromise(

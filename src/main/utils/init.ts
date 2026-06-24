@@ -49,6 +49,7 @@ import {
   themesDir
 } from './dirs'
 import { initLogger } from './logger'
+import { resolveRuntimeCopyEntry } from './runtime-files'
 import { shouldRunBlindMihomoProcessCleanup } from './process-safety'
 
 let isInitBasicCompleted = false
@@ -192,10 +193,13 @@ async function initFiles(): Promise<void> {
   await killOldMihomoProcesses()
 
   const copyFile = async (file: string, targetDirs: string[]): Promise<void> => {
-    const sourcePath = path.join(resourcesFilesDir(), file)
+    const entry = resolveRuntimeCopyEntry(file, (name) =>
+      existsSync(path.join(resourcesFilesDir(), name))
+    )
+    const sourcePath = path.join(resourcesFilesDir(), entry.sourceName)
     if (!existsSync(sourcePath)) return
 
-    const targets = targetDirs.map((dir) => path.join(dir, file))
+    const targets = targetDirs.map((dir) => path.join(dir, entry.targetName))
 
     await Promise.all(
       targets.map(async (targetPath) => {
