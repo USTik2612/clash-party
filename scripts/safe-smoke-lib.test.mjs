@@ -24,6 +24,7 @@ test('safe smoke defaults to dry-run with isolated TianTi runtime env', () => {
   assert.equal(plan.env.ELECTRON_RUN_AS_NODE, undefined)
   assert.equal(plan.env.APPDATA, path.join('D:\\tmp\\tianti-safe-smoke', 'appdata'))
   assert.equal(plan.env.LOCALAPPDATA, path.join('D:\\tmp\\tianti-safe-smoke', 'localappdata'))
+  assert.equal(plan.env.TIANTI_USER_DATA_DIR, path.join('D:\\tmp\\tianti-safe-smoke', 'userdata'))
   assert.equal(plan.env.TEMP, path.join('D:\\tmp\\tianti-safe-smoke', 'tmp'))
   assert.equal(plan.env.TMP, path.join('D:\\tmp\\tianti-safe-smoke', 'tmp'))
 })

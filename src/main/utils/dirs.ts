@@ -13,13 +13,29 @@ function portableDataDir(): string {
   return path.join(exeDir(), 'data')
 }
 
+function forcedUserDataDir(): string | undefined {
+  const value = process.env.TIANTI_USER_DATA_DIR?.trim()
+  return value ? value : undefined
+}
+
 export function configurePortableUserData(): void {
+  const forcedUserDataDirPath = forcedUserDataDir()
+  if (forcedUserDataDirPath) {
+    app.setPath('userData', forcedUserDataDirPath)
+    return
+  }
+
   if (isPortable()) {
     app.setPath('userData', portableDataDir())
   }
 }
 
 export function dataDir(): string {
+  const forcedUserDataDirPath = forcedUserDataDir()
+  if (forcedUserDataDirPath) {
+    return forcedUserDataDirPath
+  }
+
   if (isPortable()) {
     return portableDataDir()
   } else {
