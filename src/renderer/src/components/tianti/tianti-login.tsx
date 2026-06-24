@@ -1,6 +1,6 @@
 import { FormEvent, useMemo, useState } from 'react'
 import { Button, Input } from '@heroui/react'
-import logo from '@renderer/assets/tianti-logo.svg'
+import logoMark from '@renderer/assets/tianti-logo-mark.svg'
 import { useTiantiSession } from '@renderer/hooks/use-tianti-session'
 
 const TiantiLogin: React.FC = () => {
@@ -17,35 +17,45 @@ const TiantiLogin: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen w-full bg-[#eef2f7] text-[#142033]">
-      <div className="grid min-h-screen grid-cols-1 overflow-hidden bg-white lg:grid-cols-[31%_69%]">
-        <section className="app-drag relative flex min-h-[300px] flex-col items-center overflow-hidden bg-[#0e2948] px-5 py-9 text-[#ede9dc] lg:min-h-screen">
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_22%_76%,rgba(237,235,224,0.18),transparent_16%),radial-gradient(circle_at_74%_24%,rgba(255,255,255,0.12),transparent_13%)]" />
-          <div className="relative z-[1] mt-2 flex flex-col items-center">
-            <img src={logo} className="h-24 w-24 object-contain" />
-            <div className="mt-4 text-[27px] font-semibold leading-8">TianTi</div>
-            <div className="mt-2 text-center text-[18px] leading-[1.25]">
-              <div className="whitespace-nowrap">跨境网络</div>
-              <div className="whitespace-nowrap">快速稳定</div>
+    <div className="h-screen w-full overflow-hidden bg-white text-[#142033]">
+      <div className="app-drag relative flex h-12 items-center justify-center border-b border-[#d8dde6] bg-white text-[17px] font-normal">
+        <span>登录</span>
+        <div className="absolute right-[18px] flex items-center gap-[22px] text-[#202938]">
+          <span aria-hidden="true">-</span>
+          <span aria-hidden="true">×</span>
+        </div>
+      </div>
+
+      <div className="grid h-[calc(100%_-_48px)] grid-cols-[31%_69%] bg-white">
+        <section className="app-drag relative flex min-w-0 flex-col items-center overflow-hidden bg-[#0e2948] px-[18px] pb-[18px] pt-[34px] text-[#ede9dc]">
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_22%_76%,rgba(237,235,224,0.18),transparent_16%),radial-gradient(circle_at_74%_24%,rgba(255,255,255,0.12),transparent_13%),linear-gradient(135deg,transparent_0_56%,rgba(237,235,224,0.07)_56%_57%,transparent_57%)]" />
+          <div className="pointer-events-none absolute bottom-[78px] left-[-18%] right-[-18%] h-[170px] opacity-35 bg-[linear-gradient(34deg,transparent_44%,rgba(237,235,224,0.46)_45%,transparent_46%),linear-gradient(154deg,transparent_40%,rgba(237,235,224,0.4)_41%,transparent_42%)]" />
+
+          <div className="relative z-[1] flex flex-col items-center">
+            <img src={logoMark} alt="TianTi" className="h-24 w-24 object-contain" />
+            <div className="mt-[14px] text-[27px] font-semibold leading-8">TianTi</div>
+            <div className="mt-2 max-w-[132px] text-center text-[18px] leading-[1.22]">
+              <span className="block whitespace-nowrap">跨境网络</span>
+              <span className="block whitespace-nowrap">快速稳定</span>
             </div>
           </div>
-          <div className="relative z-[1] mt-auto w-full pt-10 text-center text-xs leading-6 text-[#cbd6e3]">
-            <div>联系邮箱: {profile?.support.email ?? 'ustik261201@gmail.com'}</div>
+
+          <div className="relative z-[1] mt-auto w-full pt-4 text-center text-xs leading-[1.9] text-[#cbd6e3]">
+            <div className="truncate">联系邮箱: {profile?.support.email ?? 'ustik261201@gmail.com'}</div>
             <div>版本号: {profile?.version.current ?? '1.0.0'}</div>
           </div>
         </section>
 
-        <main className="app-nodrag flex items-center justify-center px-6 py-10">
-          <form className="w-full max-w-[420px]" onSubmit={handleSubmit}>
-            <div className="mb-7">
-              <div className="text-[24px] font-semibold">登录</div>
-              <div className="mt-2 text-sm text-[#7d8796]">使用 TianTi 官网账号进入客户端。</div>
-            </div>
-
-            <div className="flex flex-col gap-[18px]">
+        <main className="app-nodrag min-w-0 bg-white">
+          <form className="w-full px-[9%] pt-[50px]" onSubmit={handleSubmit}>
+            <div className="mb-[18px]">
+              <label className="mb-[7px] block text-base" htmlFor="tianti-login-email">
+                邮箱:
+              </label>
               <Input
+                id="tianti-login-email"
                 type="email"
-                label="邮箱:"
+                aria-label="邮箱"
                 value={email}
                 onValueChange={(value) => {
                   setEmail(value)
@@ -53,14 +63,21 @@ const TiantiLogin: React.FC = () => {
                 }}
                 autoComplete="email"
                 classNames={{
-                  label: 'text-base text-[#142033]',
                   inputWrapper:
-                    'h-[42px] rounded-[6px] border border-[#cfd7e3] bg-white shadow-none'
+                    'h-[42px] rounded-[6px] border border-[#cfd7e3] bg-white shadow-none data-[hover=true]:bg-white group-data-[focus=true]:border-[#0e2948]',
+                  input: 'text-[#142033]'
                 }}
               />
+            </div>
+
+            <div className="mb-[18px]">
+              <label className="mb-[7px] block text-base" htmlFor="tianti-login-password">
+                密码:
+              </label>
               <Input
+                id="tianti-login-password"
                 type="password"
-                label="密码:"
+                aria-label="密码"
                 value={password}
                 onValueChange={(value) => {
                   setPassword(value)
@@ -68,23 +85,25 @@ const TiantiLogin: React.FC = () => {
                 }}
                 autoComplete="current-password"
                 classNames={{
-                  label: 'text-base text-[#142033]',
                   inputWrapper:
-                    'h-[42px] rounded-[6px] border border-[#cfd7e3] bg-white shadow-none'
+                    'h-[42px] rounded-[6px] border border-[#cfd7e3] bg-white shadow-none data-[hover=true]:bg-white group-data-[focus=true]:border-[#0e2948]',
+                  input: 'text-[#142033]'
                 }}
               />
-              {error && <div className="text-sm text-danger">{error}</div>}
-              <Button
-                className="mt-1 h-[42px] rounded-[6px] bg-[#0e2948] font-semibold text-[#ede9dc]"
-                type="submit"
-                isDisabled={!canSubmit}
-                isLoading={actionLoading}
-              >
-                登录
-              </Button>
             </div>
 
-            <div className="mt-4 flex items-center justify-between text-base text-[#142033]">
+            {error && <div className="mb-[18px] text-sm text-danger">{error}</div>}
+
+            <Button
+              className="mt-1 h-[42px] w-full rounded-[6px] bg-[#0e2948] font-semibold text-[#ede9dc]"
+              type="submit"
+              isDisabled={!canSubmit}
+              isLoading={actionLoading}
+            >
+              登录
+            </Button>
+
+            <div className="mt-[14px] flex items-center justify-between text-base text-[#142033]">
               <Button
                 className="h-auto min-w-0 bg-transparent px-0 text-base text-[#142033]"
                 variant="light"

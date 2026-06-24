@@ -88,11 +88,19 @@ test('TianTi login UI follows the approved V4 login copy', () => {
     join(repoRoot, 'src/renderer/src/components/tianti/tianti-login.tsx'),
     'utf8'
   )
+  const markPath = join(repoRoot, 'src/renderer/src/assets/tianti-logo-mark.svg')
 
+  assert.equal(existsSync(markPath), true, 'missing transparent TianTi mark for V4 login')
+  assert.match(loginSource, /tianti-logo-mark\.svg/)
+  assert.match(loginSource, /h-12/)
+  assert.match(loginSource, /grid-cols-\[31%_69%\]/)
+  assert.match(loginSource, /h-\[calc\(100%_-_48px\)\]/)
   assert.match(loginSource, /跨境网络/)
   assert.match(loginSource, /快速稳定/)
   assert.match(loginSource, /邮箱:/)
   assert.match(loginSource, /密码:/)
+  assert.equal(loginSource.includes('使用 TianTi 官网账号进入客户端'), false)
+  assert.equal(loginSource.includes('max-w-[420px]'), false)
   assert.equal(loginSource.includes('登录后自动同步你的套餐和节点'), false)
   assert.equal(loginSource.includes('登录并同步'), false)
 })
