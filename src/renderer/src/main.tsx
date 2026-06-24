@@ -6,7 +6,7 @@ import { HeroUIProvider } from '@heroui/react'
 import { init, platform } from '@renderer/utils/init'
 import '@renderer/assets/main.css'
 import 'flag-icons/css/flag-icons.min.css'
-import App from '@renderer/App'
+import TianTiSimpleApp from '@renderer/components/tianti/tianti-simple-app'
 import BaseErrorBoundary from './components/base/base-error-boundary'
 import { openDevTools, quitApp } from './utils/ipc'
 import { AppConfigProvider } from './hooks/use-app-config'
@@ -60,7 +60,7 @@ init().then(() => {
                           <GroupsProvider>
                             <RulesProvider>
                               <ToastProvider>
-                                <App />
+                                <TianTiSimpleApp />
                               </ToastProvider>
                             </RulesProvider>
                           </GroupsProvider>
