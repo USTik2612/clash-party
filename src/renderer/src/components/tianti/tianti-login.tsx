@@ -17,78 +17,84 @@ const TiantiLogin: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen w-full bg-[#f4f7fb] text-[#0e2948] dark:bg-[#0b1420] dark:text-[#edf0f5]">
-      <div className="grid min-h-screen grid-cols-1 lg:grid-cols-[0.95fr_1.05fr]">
-        <section className="flex min-h-[280px] flex-col justify-between bg-[#0e2948] p-8 text-[#ede9dc] lg:min-h-screen lg:p-10">
-          <div className="app-drag flex items-center gap-3">
-            <img src={logo} className="h-11 w-11 rounded-[10px]" />
-            <div>
-              <div className="text-xl font-semibold leading-6">TianTi</div>
-              <div className="text-sm text-[#c9d3df]">跨境网络，快速稳定</div>
+    <div className="min-h-screen w-full bg-[#eef2f7] text-[#142033]">
+      <div className="grid min-h-screen grid-cols-1 overflow-hidden bg-white lg:grid-cols-[31%_69%]">
+        <section className="app-drag relative flex min-h-[300px] flex-col items-center overflow-hidden bg-[#0e2948] px-5 py-9 text-[#ede9dc] lg:min-h-screen">
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_22%_76%,rgba(237,235,224,0.18),transparent_16%),radial-gradient(circle_at_74%_24%,rgba(255,255,255,0.12),transparent_13%)]" />
+          <div className="relative z-[1] mt-2 flex flex-col items-center">
+            <img src={logo} className="h-24 w-24 object-contain" />
+            <div className="mt-4 text-[27px] font-semibold leading-8">TianTi</div>
+            <div className="mt-2 text-center text-[18px] leading-[1.25]">
+              <div className="whitespace-nowrap">跨境网络</div>
+              <div className="whitespace-nowrap">快速稳定</div>
             </div>
           </div>
-          <div className="max-w-[520px] py-12 lg:py-0">
-            <h1 className="text-[34px] font-semibold leading-tight lg:text-[42px]">
-              登录后自动同步你的套餐和节点
-            </h1>
-            <p className="mt-4 max-w-[30rem] text-sm leading-7 text-[#c9d3df]">
-              使用在 TianTi 官网注册的邮箱和密码。无需复制订阅链接，登录后即可进入客户端。
-            </p>
-          </div>
-          <div className="text-xs leading-6 text-[#b7c4d0]">
-            <div>{profile?.support.email ?? 'ustik261201@gmail.com'}</div>
-            <div>Version {profile?.version.current ?? '1.0.0'}</div>
+          <div className="relative z-[1] mt-auto w-full pt-10 text-center text-xs leading-6 text-[#cbd6e3]">
+            <div>联系邮箱: {profile?.support.email ?? 'ustik261201@gmail.com'}</div>
+            <div>版本号: {profile?.version.current ?? '1.0.0'}</div>
           </div>
         </section>
 
-        <main className="flex items-center justify-center px-6 py-10">
-          <form
-            className="app-nodrag w-full max-w-[420px] rounded-[18px] border border-[#d7dee8] bg-white p-6 shadow-[0_18px_60px_rgba(14,41,72,0.10)] dark:border-[#20334a] dark:bg-[#101d2b]"
-            onSubmit={handleSubmit}
-          >
-            <div className="mb-6">
-              <div className="text-2xl font-semibold">账号登录</div>
-              <div className="mt-2 text-sm text-[#66758a] dark:text-[#aab6c4]">
-                请输入官网账号，客户端会自动完成配置。
-              </div>
+        <main className="app-nodrag flex items-center justify-center px-6 py-10">
+          <form className="w-full max-w-[420px]" onSubmit={handleSubmit}>
+            <div className="mb-7">
+              <div className="text-[24px] font-semibold">登录</div>
+              <div className="mt-2 text-sm text-[#7d8796]">使用 TianTi 官网账号进入客户端。</div>
             </div>
 
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-[18px]">
               <Input
                 type="email"
-                label="邮箱"
+                label="邮箱:"
                 value={email}
                 onValueChange={(value) => {
                   setEmail(value)
                   clearError()
                 }}
                 autoComplete="email"
+                classNames={{
+                  label: 'text-base text-[#142033]',
+                  inputWrapper:
+                    'h-[42px] rounded-[6px] border border-[#cfd7e3] bg-white shadow-none'
+                }}
               />
               <Input
                 type="password"
-                label="密码"
+                label="密码:"
                 value={password}
                 onValueChange={(value) => {
                   setPassword(value)
                   clearError()
                 }}
                 autoComplete="current-password"
+                classNames={{
+                  label: 'text-base text-[#142033]',
+                  inputWrapper:
+                    'h-[42px] rounded-[6px] border border-[#cfd7e3] bg-white shadow-none'
+                }}
               />
               {error && <div className="text-sm text-danger">{error}</div>}
-              <Button color="primary" type="submit" isDisabled={!canSubmit} isLoading={actionLoading}>
-                登录并同步
+              <Button
+                className="mt-1 h-[42px] rounded-[6px] bg-[#0e2948] font-semibold text-[#ede9dc]"
+                type="submit"
+                isDisabled={!canSubmit}
+                isLoading={actionLoading}
+              >
+                登录
               </Button>
             </div>
 
-            <div className="mt-5 grid grid-cols-2 gap-3">
+            <div className="mt-4 flex items-center justify-between text-base text-[#142033]">
               <Button
-                variant="flat"
+                className="h-auto min-w-0 bg-transparent px-0 text-base text-[#142033]"
+                variant="light"
                 onPress={() => profile?.urls.register && openExternal(profile.urls.register)}
               >
-                注册账号
+                注册
               </Button>
               <Button
-                variant="flat"
+                className="h-auto min-w-0 bg-transparent px-0 text-base text-[#142033]"
+                variant="light"
                 onPress={() =>
                   profile?.urls.forgot_password && openExternal(profile.urls.forgot_password)
                 }

@@ -53,3 +53,40 @@ test('TianTi simple app uses native session and mihomo APIs, not fake account da
   assert.equal(simpleAppSource.includes('mock'), false)
   assert.equal(simpleAppSource.includes('fake'), false)
 })
+test('TianTi desktop UI follows the approved GGDD-style V4 shell', () => {
+  const simpleAppSource = readFileSync(
+    join(repoRoot, 'src/renderer/src/components/tianti/tianti-simple-app.tsx'),
+    'utf8'
+  )
+
+  for (const token of [
+    'grid-cols-[250px_minmax(0,1fr)]',
+    '系统代理',
+    '虚拟网卡',
+    '公告',
+    '节点选择',
+    '续费套餐',
+    '退出登录',
+    '联系邮箱'
+  ]) {
+    assert.match(simpleAppSource, new RegExp(token))
+  }
+
+  assert.equal(simpleAppSource.includes('欢迎使用 TianTi'), false)
+  assert.equal(simpleAppSource.includes('我的订阅情况'), false)
+  assert.equal(simpleAppSource.includes('连接情况'), false)
+})
+
+test('TianTi login UI follows the approved V4 login copy', () => {
+  const loginSource = readFileSync(
+    join(repoRoot, 'src/renderer/src/components/tianti/tianti-login.tsx'),
+    'utf8'
+  )
+
+  assert.match(loginSource, /跨境网络/)
+  assert.match(loginSource, /快速稳定/)
+  assert.match(loginSource, /邮箱:/)
+  assert.match(loginSource, /密码:/)
+  assert.equal(loginSource.includes('登录后自动同步你的套餐和节点'), false)
+  assert.equal(loginSource.includes('登录并同步'), false)
+})
