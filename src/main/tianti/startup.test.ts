@@ -45,6 +45,15 @@ test('starts the network core on launch only when a TianTi session exists', asyn
   assert.equal(await shouldStartCoreOnLaunch(createStore(storedSession)), true)
 })
 
+test('skips the network core on launch when auto start is disabled by env', async () => {
+  assert.equal(
+    await shouldStartCoreOnLaunch(createStore(storedSession), {
+      TIANTI_DISABLE_AUTO_CORE_START: 'true'
+    }),
+    false
+  )
+})
+
 test('fails closed when the local TianTi session cannot be read', async () => {
   const store: Pick<FileTianTiSessionStore, 'loadSession'> = {
     async loadSession() {

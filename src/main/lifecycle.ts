@@ -5,7 +5,7 @@ import { existsSync } from 'fs'
 import { app, powerMonitor } from 'electron'
 import { stopCore, cleanupCoreWatcher } from './core/manager'
 import { primeAdminPrivilegesCache } from './core/admin'
-import { triggerSysProxy, disableSysProxySync } from './sys/sysproxy'
+import { disableOwnedSysProxy, disableOwnedSysProxySync } from './sys/sysproxy'
 import { exePath } from './utils/dirs'
 
 export function customRelaunch(): void {
@@ -101,13 +101,13 @@ export function setupAppLifecycle(): void {
     cleanupCoreWatcher()
 
     if (process.platform !== 'darwin') {
-      disableSysProxySync()
+      disableOwnedSysProxySync()
       sysProxyDisabled = true
     }
 
     await withTimeout(
       Promise.allSettled([
-        triggerSysProxy(false).then(() => {
+        disableOwnedSysProxy().then(() => {
           sysProxyDisabled = true
         }),
         stopCore()
@@ -133,7 +133,7 @@ export function setupAppLifecycle(): void {
 
   app.on('will-quit', () => {
     if (!sysProxyDisabled) {
-      disableSysProxySync()
+      disableOwnedSysProxySync()
     }
   })
 }

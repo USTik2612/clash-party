@@ -8,6 +8,7 @@ import { getAppConfig, getControledMihomoConfig } from '../config'
 import { DEFAULT_MIHOMO_PORTS } from '../../shared/appConfig'
 import { pacPort, startPacServer, stopPacServer } from '../resolve/server'
 import { proxyLogger } from '../utils/logger'
+import { sysProxyOwnership } from './proxy-ownership'
 
 let triggerSysProxyTimer: NodeJS.Timeout | null = null
 const helperSocketPath = '/tmp/mihomo-party-helper.sock'
@@ -61,8 +62,10 @@ export async function triggerSysProxy(enable: boolean): Promise<void> {
     if (enable) {
       await disableSysProxy()
       await enableSysProxy()
+      sysProxyOwnership.markEnabled()
     } else {
       await disableSysProxy()
+      sysProxyOwnership.markReleased()
     }
   } else {
     if (triggerSysProxyTimer) clearTimeout(triggerSysProxyTimer)
@@ -138,6 +141,16 @@ export function disableSysProxySync(): void {
   }
 }
 
+export async function disableOwnedSysProxy(): Promise<void> {
+  if (!sysProxyOwnership.shouldCleanupOnExit()) return
+  await triggerSysProxy(false)
+}
+
+export function disableOwnedSysProxySync(): void {
+  if (!sysProxyOwnership.shouldCleanupOnExit()) return
+  disableSysProxySync()
+  sysProxyOwnership.markReleased()
+}
 function isSocketFileExists(): boolean {
   try {
     return fs.existsSync(helperSocketPath)
