@@ -1,5 +1,4 @@
 import { Button, Spinner } from '@heroui/react'
-import logo from '@renderer/assets/tianti-logo.svg'
 import { useAppConfig } from '@renderer/hooks/use-app-config'
 import { useControledMihomoConfig } from '@renderer/hooks/use-controled-mihomo-config'
 import { useGroups } from '@renderer/hooks/use-groups'
@@ -49,40 +48,6 @@ function formatDate(value: unknown): string {
   })
 }
 
-function formatOptionalDate(value: unknown, fallback = '同步中'): string {
-  const raw = asString(value)
-  if (!raw) return fallback
-
-  const date = new Date(raw)
-  if (!Number.isFinite(date.getTime())) return fallback
-
-  return date.toLocaleDateString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  })
-}
-
-function formatRemainingDays(value: unknown): string {
-  const raw = asString(value)
-  if (!raw) return '未开通'
-
-  const time = new Date(raw).getTime()
-  if (!Number.isFinite(time)) return '未开通'
-
-  const days = Math.ceil((time - Date.now()) / 86400000)
-  if (days <= 0) return '已到期'
-  return `剩余 ${days} 天`
-}
-
-function statusLabel(value: unknown): string {
-  const status = asString(value)
-  if (status === 'active') return '可用'
-  if (status === 'expired') return '已到期'
-  if (status === 'disabled') return '已暂停'
-  if (status === 'on_hold') return '待处理'
-  return status ?? '同步中'
-}
 
 function proxyDelay(proxy: IMihomoProxy | IMihomoGroup): string {
   const last = proxy.history?.[proxy.history.length - 1]?.delay
@@ -148,19 +113,12 @@ const TianTiSimpleApp: React.FC = () => {
   const totalBytes = asNumber(account.traffic_total_bytes) ?? 0
   const trafficPercent =
     totalBytes > 0 ? Math.min(100, Math.round((usedBytes / totalBytes) * 100)) : 0
-  const email = asString(account.email) ?? '已登录'
-  const planName = asString(account.plan_name) ?? '未订阅'
   const expireText = formatDate(account.expired_at)
-  const remainingTime = formatRemainingDays(account.expired_at)
-  const resetText = formatOptionalDate(
-    account.traffic_reset_at ?? account.reset_at ?? account.next_reset_at
-  )
-  const accountStatusText = statusLabel(account.status)
+  const portalUrl = profile?.urls.portal ?? 'https://app.tianti.online/'
   const firstAnnouncement = announcements[0]
   const announcementText = firstAnnouncement
     ? `${firstAnnouncement.title}${firstAnnouncement.content ? `：${firstAnnouncement.content}` : ''}`
     : '暂无公告'
-  const currentNode = visibleGroups.find((group) => group.now)?.now ?? '等待节点同步'
 
   const handleRefresh = useCallback(async (): Promise<void> => {
     setBusyKey('refresh')
@@ -295,11 +253,10 @@ const TianTiSimpleApp: React.FC = () => {
     <div className="h-screen w-full overflow-hidden bg-[#eef2f7] text-[#142033]">
       <div className="grid h-full grid-cols-[250px_minmax(0,1fr)]">
         <aside className="app-drag flex min-h-0 flex-col border-r border-[#cfd6df] bg-[#fafbfe] p-2">
-          <div className="mb-3 flex items-center gap-2 pl-1">
-            <span className="flex h-[34px] w-[34px] items-center justify-center rounded-[10px] border border-[#d5d7cf] bg-[#0e2948] p-[5px] shadow-[0_8px_20px_rgba(14,41,72,0.22)]">
-              <img src={logo} className="h-full w-full object-contain" />
-            </span>
-            <h1 className="m-0 text-[21px] font-semibold leading-7">TianTi</h1>
+          <div className="mb-3 flex items-center pl-1">
+            <h1 className="m-0 text-[23px] font-semibold leading-8 tracking-normal text-[#0e2948]">
+              TianTi
+            </h1>
           </div>
 
           <div className="mb-2 grid h-9 grid-cols-2 rounded-[16px] border border-[#e1e5ed] bg-white p-1 shadow-[0_6px_12px_rgba(19,32,51,0.05)]">
@@ -351,12 +308,7 @@ const TianTiSimpleApp: React.FC = () => {
 
           <section className="mb-2 rounded-[13px] border border-[#e1e5ed] bg-white p-[10px] shadow-[0_6px_12px_rgba(19,32,51,0.05)]">
             <div className="mb-2 flex items-center justify-between gap-2 text-base font-semibold">
-              <div className="min-w-0">
-                <span className="block truncate">{planName}</span>
-                <span className="block text-[11px] font-normal text-[#7d8796]">
-                  {accountStatusText}
-                </span>
-              </div>
+              <span className="block min-w-0 truncate">TianTi</span>
               <button
                 className="app-nodrag flex h-[26px] w-[26px] items-center justify-center rounded-full bg-[#eef3f8] text-[#0e2948]"
                 disabled={busyKey === 'refresh'}
@@ -374,10 +326,6 @@ const TianTiSimpleApp: React.FC = () => {
                 className="h-full rounded-full bg-[#16202c] transition-[width] duration-300"
                 style={{ width: `${trafficPercent}%` }}
               />
-            </div>
-            <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] text-[#7d8796]">
-              <span className="truncate">{remainingTime}</span>
-              <span className="truncate text-right">重置: {resetText}</span>
             </div>
           </section>
 
@@ -412,6 +360,14 @@ const TianTiSimpleApp: React.FC = () => {
           </Button>
           <Button
             className="app-nodrag mb-2 h-9 rounded-[12px] bg-[#0e2948] font-semibold text-[#ede9dc]"
+            isDisabled={!profile?.urls.support}
+            startContent={<MdOpenInNew />}
+            onPress={() => profile?.urls.support && openExternal(profile.urls.support)}
+          >
+            联系客服
+          </Button>
+          <Button
+            className="app-nodrag mb-2 h-9 rounded-[12px] bg-[#0e2948] font-semibold text-[#ede9dc]"
             isLoading={actionLoading}
             startContent={<IoClose />}
             onPress={logout}
@@ -420,7 +376,6 @@ const TianTiSimpleApp: React.FC = () => {
           </Button>
 
           <div className="mt-auto px-1 pb-1 text-center text-[12px] leading-5 text-[#8a94a6]">
-            <div className="truncate">{email}</div>
             <div className="truncate">
               联系邮箱: {profile?.support.email ?? 'ustik261201@gmail.com'}
             </div>
@@ -437,24 +392,21 @@ const TianTiSimpleApp: React.FC = () => {
 
           <div className="m-2 flex h-14 items-center justify-between rounded-[14px] bg-white px-3 text-[#3e4653] shadow-[0_12px_24px_rgba(19,32,51,0.10)]">
             <div className="min-w-0">
-              <div className="truncate text-base font-semibold">节点选择</div>
-              <div className="mt-0.5 truncate text-xs text-[#7d8796]">
-                当前节点: {currentNode} · {activeMode === 'global' ? '全局模式' : '规则模式'}
-              </div>
+              <div className="truncate text-base font-semibold">TianTi官网</div>
+              <div className="mt-0.5 truncate text-xs text-[#7d8796]">{portalUrl}</div>
             </div>
             <button
               className="app-nodrag flex h-[30px] w-[30px] items-center justify-center rounded-full bg-[#eef3f8] text-[#0e2948]"
-              disabled={busyKey === 'refresh'}
-              onClick={handleRefresh}
+              onClick={() => openExternal(portalUrl)}
             >
-              {busyKey === 'refresh' ? <Spinner size="sm" /> : <IoRefresh />}
+              <MdOpenInNew />
             </button>
           </div>
 
           <div className="grid max-h-[calc(100vh-116px)] grid-cols-2 gap-2 overflow-y-auto px-2 pb-3">
             {nodeOptions.length === 0 ? (
               <div className="col-span-2 flex h-44 items-center justify-center rounded-[12px] border border-[#e2e6ee] bg-white text-sm text-[#7d8796]">
-                节点同步中
+                节点同步中，请稍后刷新
               </div>
             ) : (
               nodeOptions.map((node) => {

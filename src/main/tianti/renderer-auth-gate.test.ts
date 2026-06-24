@@ -64,7 +64,8 @@ test('TianTi desktop UI follows the approved GGDD-style V4 shell', () => {
     '系统代理',
     '虚拟网卡',
     '公告',
-    '节点选择',
+    'TianTi官网',
+    '联系客服',
     '续费套餐',
     '退出登录',
     '联系邮箱'
@@ -75,6 +76,11 @@ test('TianTi desktop UI follows the approved GGDD-style V4 shell', () => {
   assert.equal(simpleAppSource.includes('欢迎使用 TianTi'), false)
   assert.equal(simpleAppSource.includes('我的订阅情况'), false)
   assert.equal(simpleAppSource.includes('连接情况'), false)
+  assert.equal(simpleAppSource.includes('tianti-logo.svg'), false)
+  assert.equal(simpleAppSource.includes('节点选择'), false)
+  assert.equal(simpleAppSource.includes('当前节点:'), false)
+  assert.equal(simpleAppSource.includes('重置:'), false)
+  assert.equal(simpleAppSource.includes('账号ID'), false)
 })
 
 test('TianTi login UI follows the approved V4 login copy', () => {

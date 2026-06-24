@@ -18,7 +18,8 @@ const profile: TianTiProfileResponse = {
     portal: 'https://app.tianti.online/',
     register: 'https://app.tianti.online/#/register',
     forgot_password: 'https://app.tianti.online/#/forget',
-    renew: 'https://app.tianti.online/#/plan'
+    renew: 'https://app.tianti.online/#/plan',
+    support: 'https://app.tianti.online/#/dashboard?tianti_contact=1'
   }
 }
 
@@ -155,6 +156,30 @@ test('loads existing session for app startup state', async () => {
   assert.equal(state.signedIn, true)
   assert.equal(state.session?.accessToken, 'access-token')
   assert.deepEqual(calls, ['loadSession'])
+})
+test('falls back to local public profile when signed-out profile fetch fails', async () => {
+  const calls: string[] = []
+  const store = createStore(calls)
+  const gateway = {
+    ...createGateway(calls),
+    async getProfile() {
+      calls.push('getProfile')
+      throw new Error('profile unavailable')
+    }
+  }
+  const service = createTianTiService({
+    gateway,
+    sessionStore: store,
+    installManagedProfile: async () => {},
+    now: () => new Date('2026-06-23T00:00:00.000Z')
+  })
+
+  const state = await service.getState()
+
+  assert.equal(state.signedIn, false)
+  assert.equal(state.profile.brand.name, 'TianTi')
+  assert.equal(state.profile.urls.support, 'https://app.tianti.online/#/dashboard?tianti_contact=1')
+  assert.deepEqual(calls, ['loadSession', 'getProfile'])
 })
 
 test('logout clears local session and calls gateway when signed in', async () => {

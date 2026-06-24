@@ -18,7 +18,7 @@ export interface TiantiClientState {
     brand: { name: 'TianTi'; accent: string; logo: string }
     support: { email: string }
     version: { current: string }
-    urls: { portal: string; register: string; forgot_password: string; renew: string }
+    urls: { portal: string; register: string; forgot_password: string; renew: string; support: string }
   }
   session: null | {
     accessToken: string

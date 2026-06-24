@@ -29,7 +29,8 @@ function createSession(): TianTiStoredSession {
         portal: 'https://app.tianti.online/',
         register: 'https://app.tianti.online/#/register',
         forgot_password: 'https://app.tianti.online/#/forget',
-        renew: 'https://app.tianti.online/#/plan'
+        renew: 'https://app.tianti.online/#/plan',
+        support: 'https://app.tianti.online/#/dashboard?tianti_contact=1'
       }
     },
     account: {

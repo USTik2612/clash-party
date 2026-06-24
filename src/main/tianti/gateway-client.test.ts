@@ -34,7 +34,8 @@ test('fetches public TianTi client profile', async () => {
         portal: 'https://app.tianti.online/',
         register: 'https://app.tianti.online/#/register',
         forgot_password: 'https://app.tianti.online/#/forget',
-        renew: 'https://app.tianti.online/#/plan'
+        renew: 'https://app.tianti.online/#/plan',
+        support: 'https://app.tianti.online/#/dashboard?tianti_contact=1'
       }
     }
   ])
@@ -49,6 +50,7 @@ test('fetches public TianTi client profile', async () => {
   const profile = await client.getProfile()
 
   assert.equal(profile.brand.name, 'TianTi')
+  assert.equal(profile.urls.support, 'https://app.tianti.online/#/dashboard?tianti_contact=1')
   assert.equal(calls[0].url, 'https://app.tianti.online/api/client/v1/profile')
   assert.equal(calls[0].init?.method, 'GET')
 })

@@ -35,6 +35,7 @@ export interface TianTiProfileResponse {
     register: string
     forgot_password: string
     renew: string
+    support: string
   }
 }
 

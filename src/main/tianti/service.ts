@@ -30,8 +30,31 @@ export interface TianTiServiceDependencies {
   now: () => Date
 }
 
+const FALLBACK_PUBLIC_PROFILE: TianTiProfileResponse = {
+  brand: { name: 'TianTi', accent: '#0e2948', logo: 'Tianti_logo.svg' },
+  support: { email: 'ustik261201@gmail.com' },
+  version: { current: '1.0.0' },
+  urls: {
+    portal: 'https://app.tianti.online/',
+    register: 'https://app.tianti.online/#/register',
+    forgot_password: 'https://app.tianti.online/#/forget',
+    renew: 'https://app.tianti.online/#/plan',
+    support: 'https://app.tianti.online/#/dashboard?tianti_contact=1'
+  }
+}
+
 function addSeconds(date: Date, seconds: number): string {
   return new Date(date.getTime() + seconds * 1000).toISOString()
+}
+
+async function getPublicProfileForSignedOutState(
+  gateway: Pick<TianTiGatewayClient, 'getProfile'>
+): Promise<TianTiProfileResponse> {
+  try {
+    return await gateway.getProfile()
+  } catch {
+    return FALLBACK_PUBLIC_PROFILE
+  }
 }
 
 export function createTianTiService(dependencies: TianTiServiceDependencies) {
@@ -48,7 +71,7 @@ export function createTianTiService(dependencies: TianTiServiceDependencies) {
 
       return {
         signedIn: false,
-        profile: await dependencies.gateway.getProfile(),
+        profile: await getPublicProfileForSignedOutState(dependencies.gateway),
         session: null
       }
     },
