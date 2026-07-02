@@ -1,7 +1,4 @@
 import { Button, Spinner } from '@heroui/react'
-import logoutActionIcon from '@renderer/assets/tianti-actions/log-out-svgrepo-com.svg'
-import renewActionIcon from '@renderer/assets/tianti-actions/pay-circle-o-svgrepo-com.svg'
-import phoneContactIcon from '@renderer/assets/tianti-actions/phone-contact-svgrepo-com.svg'
 import { useAppConfig } from '@renderer/hooks/use-app-config'
 import { useControledMihomoConfig } from '@renderer/hooks/use-controled-mihomo-config'
 import { useGroups } from '@renderer/hooks/use-groups'
@@ -11,36 +8,28 @@ import { calcTraffic } from '@renderer/utils/calc'
 import {
   mihomoChangeProxy,
   mihomoCloseAllConnections,
-  patchMihomoConfig,
+  mihomoProxyDelay,
   triggerSysProxy,
   updateTrayIcon,
   updateTrayIconImmediate
 } from '@renderer/utils/ipc'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AiOutlineGlobal } from 'react-icons/ai'
+import { AiOutlineGlobal, AiOutlineLogout, AiOutlinePayCircle } from 'react-icons/ai'
 import { FaCircleArrowDown, FaCircleArrowUp } from 'react-icons/fa6'
 import { IoLink, IoRefresh } from 'react-icons/io5'
-import { MdOpenInNew } from 'react-icons/md'
+import { MdOpenInNew, MdOutlineContactPhone } from 'react-icons/md'
 import { TbDeviceIpadHorizontalBolt } from 'react-icons/tb'
 import { DEFAULT_ENABLE_TRAFFIC_LOGGER } from '../../../../shared/appConfig'
+import {
+  buildTiantiNodeOptions,
+  formatTiantiNodeStatus,
+  getTiantiGlobalProxyName
+} from './tianti-node-options'
 
 const modeOptions: Array<{ key: Extract<OutboundMode, 'rule' | 'global'>; label: string }> = [
   { key: 'rule', label: '规则' },
   { key: 'global', label: '全局' }
 ]
-
-function TianTiActionIcon({ src }: { src: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="h-[17px] w-[17px] shrink-0 bg-current"
-      style={{
-        WebkitMask: `url(${src}) center / contain no-repeat`,
-        mask: `url(${src}) center / contain no-repeat`
-      }}
-    />
-  )
-}
 
 function asString(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value : null
@@ -64,11 +53,15 @@ function formatDate(value: unknown): string {
   })
 }
 
-function proxyDelay(proxy: IMihomoProxy | IMihomoGroup): string {
-  const last = proxy.history?.[proxy.history.length - 1]?.delay
-  if (typeof last !== 'number') return proxy.alive ? '正常' : '不可用'
-  if (last <= 0) return '不可用'
-  return `${last} ms`
+function formatAccountExpiry(account: Record<string, unknown>): string {
+  if (
+    account.status === 'no_active_plan' ||
+    account.status === 'plan_expired' ||
+    account.status === 'traffic_exhausted'
+  ) {
+    return '订阅过期请续费'
+  }
+  return formatDate(account.expired_at)
 }
 
 function formatUsage(usedBytes: number, totalBytes: number): string {
@@ -77,13 +70,20 @@ function formatUsage(usedBytes: number, totalBytes: number): string {
 }
 
 const TianTiSimpleApp: React.FC = () => {
-  const { state, actionLoading, logout, openExternal, refreshState } = useTiantiSession()
+  const {
+    state,
+    actionLoading,
+    logout,
+    openAuthenticatedExternal,
+    refreshState
+  } = useTiantiSession()
   const { appConfig, patchAppConfig } = useAppConfig()
   const { controledMihomoConfig, patchControledMihomoConfig } = useControledMihomoConfig()
   const { groups = [], mutate } = useGroups()
   const [traffic, setTraffic] = useState({ up: 0, down: 0 })
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [optimisticTunEnabled, setOptimisticTunEnabled] = useState<boolean | null>(null)
 
   useTrafficLogger(appConfig?.enableTrafficLogger ?? DEFAULT_ENABLE_TRAFFIC_LOGGER)
 
@@ -104,50 +104,43 @@ const TianTiSimpleApp: React.FC = () => {
   const profile = state?.profile
   const sysProxyEnabled = appConfig?.sysProxy?.enable ?? false
   const tunEnabled = controledMihomoConfig?.tun?.enable ?? false
+  const displayedTunEnabled = optimisticTunEnabled ?? tunEnabled
   const activeMode = (controledMihomoConfig?.mode ?? 'rule') as OutboundMode
   const autoCloseConnection = appConfig?.autoCloseConnection ?? true
 
-  const visibleGroups = useMemo(
-    () => groups.filter((group) => !group.hidden && group.all.length > 0),
-    [groups]
-  )
-
-  const nodeOptions = useMemo(
-    () =>
-      visibleGroups.flatMap((group) =>
-        group.all.map((proxy) => ({
-          groupName: group.name,
-          proxy,
-          selected: proxy.name === group.now
-        }))
-      ),
-    [visibleGroups]
-  )
+  const nodeOptions = useMemo(() => buildTiantiNodeOptions(groups), [groups])
 
   const usedBytes = asNumber(account.traffic_used_bytes) ?? 0
   const totalBytes = asNumber(account.traffic_total_bytes) ?? 0
   const trafficPercent =
     totalBytes > 0 ? Math.min(100, Math.round((usedBytes / totalBytes) * 100)) : 0
-  const expireText = formatDate(account.expired_at)
+  const expireText = formatAccountExpiry(account)
   const portalUrl = profile?.urls.portal ?? 'https://app.tianti.online/'
   const firstAnnouncement = announcements[0]
   const announcementText = firstAnnouncement
     ? `${firstAnnouncement.title}${firstAnnouncement.content ? `：${firstAnnouncement.content}` : ''}`
     : '暂无公告'
 
+  useEffect(() => {
+    if (optimisticTunEnabled !== null && tunEnabled === optimisticTunEnabled) {
+      setOptimisticTunEnabled(null)
+    }
+  }, [optimisticTunEnabled, tunEnabled])
+
   const handleRefresh = useCallback(async (): Promise<void> => {
     setBusyKey('refresh')
     setMessage(null)
 
     try {
-      await refreshState()
+      await refreshState({ silent: true })
+      await Promise.allSettled(nodeOptions.map((node) => mihomoProxyDelay(node.proxy.name)))
       await mutate()
     } catch {
       setMessage('刷新失败，请稍后重试')
     } finally {
       setBusyKey(null)
     }
-  }, [mutate, refreshState])
+  }, [mutate, nodeOptions, refreshState])
 
   const handleConnect = useCallback(async (): Promise<void> => {
     if (!appConfig) return
@@ -172,8 +165,9 @@ const TianTiSimpleApp: React.FC = () => {
   }, [appConfig, patchAppConfig, sysProxyEnabled, tunEnabled])
 
   const handleTunToggle = useCallback(async (): Promise<void> => {
-    const nextEnabled = !tunEnabled
+    const nextEnabled = !displayedTunEnabled
     setBusyKey('tun')
+    setOptimisticTunEnabled(nextEnabled)
     setMessage(null)
     updateTrayIconImmediate(sysProxyEnabled, nextEnabled)
 
@@ -188,6 +182,7 @@ const TianTiSimpleApp: React.FC = () => {
             const confirmed = await window.electron.ipcRenderer.invoke('showTunPermissionDialog')
             if (!confirmed) {
               updateTrayIconImmediate(sysProxyEnabled, tunEnabled)
+              setOptimisticTunEnabled(null)
               return
             }
             await window.electron.ipcRenderer.invoke('restartAsAdmin')
@@ -207,11 +202,12 @@ const TianTiSimpleApp: React.FC = () => {
       await updateTrayIcon()
     } catch {
       updateTrayIconImmediate(sysProxyEnabled, tunEnabled)
+      setOptimisticTunEnabled(null)
       setMessage('虚拟网卡更新失败，请确认权限后重试')
     } finally {
       setBusyKey(null)
     }
-  }, [patchControledMihomoConfig, sysProxyEnabled, tunEnabled])
+  }, [displayedTunEnabled, patchControledMihomoConfig, sysProxyEnabled, tunEnabled])
 
   const handleModeChange = useCallback(
     async (mode: Extract<OutboundMode, 'rule' | 'global'>): Promise<void> => {
@@ -221,8 +217,11 @@ const TianTiSimpleApp: React.FC = () => {
       setMessage(null)
 
       try {
+        const globalProxyName = getTiantiGlobalProxyName(nodeOptions)
         await patchControledMihomoConfig({ mode })
-        await patchMihomoConfig({ mode })
+        if (mode === 'global' && globalProxyName) {
+          await mihomoChangeProxy('GLOBAL', globalProxyName)
+        }
         if (autoCloseConnection) {
           await mihomoCloseAllConnections()
         }
@@ -235,17 +234,17 @@ const TianTiSimpleApp: React.FC = () => {
         setBusyKey(null)
       }
     },
-    [activeMode, autoCloseConnection, mutate, patchControledMihomoConfig]
+    [activeMode, autoCloseConnection, mutate, nodeOptions, patchControledMihomoConfig]
   )
 
   const handleProxyChange = useCallback(
-    async (groupName: string, proxyName: string): Promise<void> => {
-      const key = `proxy-${groupName}-${proxyName}`
+    async (groupNames: string[], proxyName: string): Promise<void> => {
+      const key = `proxy-${groupNames.join('|')}-${proxyName}`
       setBusyKey(key)
       setMessage(null)
 
       try {
-        await mihomoChangeProxy(groupName, proxyName)
+        await Promise.all(groupNames.map((groupName) => mihomoChangeProxy(groupName, proxyName)))
         if (autoCloseConnection) {
           await mihomoCloseAllConnections()
         }
@@ -260,8 +259,13 @@ const TianTiSimpleApp: React.FC = () => {
   )
 
   const toggleClass = (enabled: boolean): string =>
-    `flex h-[26px] w-[48px] items-center rounded-full p-[3px] transition ${
-      enabled ? 'justify-end bg-[#0e2948]' : 'justify-start bg-[#d9dde5]'
+    `relative flex h-[26px] w-[48px] items-center rounded-full p-[3px] transition-[background-color,opacity] duration-200 ${
+      enabled ? 'bg-[#0e2948]' : 'bg-[#d9dde5]'
+    }`
+
+  const toggleKnobClass = (enabled: boolean): string =>
+    `h-5 w-5 rounded-full bg-white shadow-[0_2px_4px_rgba(19,32,51,0.18)] transition-transform duration-200 ${
+      enabled ? 'translate-x-[22px]' : 'translate-x-0'
     }`
 
   return (
@@ -278,7 +282,7 @@ const TianTiSimpleApp: React.FC = () => {
             {modeOptions.map((mode) => (
               <button
                 key={mode.key}
-                className={`app-nodrag rounded-[9px] text-sm transition ${
+                className={`app-nodrag rounded-[9px] text-sm transition-[background-color,color,transform,opacity] duration-150 active:scale-[0.98] ${
                   activeMode === mode.key
                     ? 'bg-[#0e2948] font-semibold text-[#ede9dc]'
                     : 'text-[#5d6675]'
@@ -286,35 +290,35 @@ const TianTiSimpleApp: React.FC = () => {
                 disabled={busyKey === `mode-${mode.key}`}
                 onClick={() => handleModeChange(mode.key)}
               >
-                {busyKey === `mode-${mode.key}` ? '切换中' : mode.label}
+                {mode.label}
               </button>
             ))}
           </div>
 
           <div className="mb-2 grid grid-cols-2 gap-2">
             <button
-              className="app-nodrag min-h-[72px] rounded-[13px] border border-[#e1e5ed] bg-white p-[10px] text-left shadow-[0_6px_12px_rgba(19,32,51,0.05)]"
+              className="app-nodrag min-h-[72px] rounded-[13px] border border-[#e1e5ed] bg-white p-[10px] text-left shadow-[0_6px_12px_rgba(19,32,51,0.05)] transition-[background-color,border-color,transform,opacity] duration-150 active:scale-[0.98]"
               disabled={!appConfig || busyKey === 'connect'}
               onClick={handleConnect}
             >
               <div className="mb-2 flex items-center justify-between text-[#0e2948]">
                 <AiOutlineGlobal className="text-[20px]" />
                 <span className={toggleClass(sysProxyEnabled)}>
-                  <span className="h-5 w-5 rounded-full bg-white" />
+                  <span className={toggleKnobClass(sysProxyEnabled)} />
                 </span>
               </div>
               <strong className="text-sm">系统代理</strong>
             </button>
 
             <button
-              className="app-nodrag min-h-[72px] rounded-[13px] border border-[#e1e5ed] bg-white p-[10px] text-left shadow-[0_6px_12px_rgba(19,32,51,0.05)]"
+              className="app-nodrag min-h-[72px] rounded-[13px] border border-[#e1e5ed] bg-white p-[10px] text-left shadow-[0_6px_12px_rgba(19,32,51,0.05)] transition-[background-color,border-color,transform,opacity] duration-150 active:scale-[0.98]"
               disabled={busyKey === 'tun'}
               onClick={handleTunToggle}
             >
               <div className="mb-2 flex items-center justify-between text-[#0e2948]">
                 <TbDeviceIpadHorizontalBolt className="text-[20px]" />
-                <span className={toggleClass(tunEnabled)}>
-                  <span className="h-5 w-5 rounded-full bg-white" />
+                <span className={toggleClass(displayedTunEnabled)}>
+                  <span className={toggleKnobClass(displayedTunEnabled)} />
                 </span>
               </div>
               <strong className="text-sm">虚拟网卡</strong>
@@ -325,7 +329,7 @@ const TianTiSimpleApp: React.FC = () => {
             <div className="mb-2 flex items-center justify-between gap-2 text-base font-semibold">
               <span className="block min-w-0 truncate">TianTi</span>
               <button
-                className="app-nodrag flex h-[26px] w-[26px] items-center justify-center rounded-full bg-[#eef3f8] text-[#0e2948]"
+                className="app-nodrag flex h-[26px] w-[26px] items-center justify-center rounded-full bg-[#eef3f8] text-[#0e2948] transition-[background-color,transform,opacity] duration-150 active:scale-[0.96]"
                 disabled={busyKey === 'refresh'}
                 onClick={handleRefresh}
               >
@@ -368,23 +372,23 @@ const TianTiSimpleApp: React.FC = () => {
           <Button
             className="app-nodrag mb-2 h-9 rounded-[12px] bg-[#0e2948] font-semibold text-[#ede9dc]"
             isDisabled={!profile?.urls.renew}
-            startContent={<TianTiActionIcon src={renewActionIcon} />}
-            onPress={() => profile?.urls.renew && openExternal(profile.urls.renew)}
+            startContent={<AiOutlinePayCircle aria-hidden="true" className="text-[18px]" />}
+            onPress={() => profile?.urls.renew && openAuthenticatedExternal(profile.urls.renew)}
           >
             续费套餐
           </Button>
           <Button
             className="app-nodrag mb-2 h-9 rounded-[12px] bg-[#0e2948] font-semibold text-[#ede9dc]"
             isDisabled={!profile?.urls.support}
-            startContent={<TianTiActionIcon src={phoneContactIcon} />}
-            onPress={() => profile?.urls.support && openExternal(profile.urls.support)}
+            startContent={<MdOutlineContactPhone aria-hidden="true" className="text-[18px]" />}
+            onPress={() => profile?.urls.support && openAuthenticatedExternal(profile.urls.support)}
           >
             联系客服
           </Button>
           <Button
             className="app-nodrag mb-2 h-9 rounded-[12px] bg-[#0e2948] font-semibold text-[#ede9dc]"
             isLoading={actionLoading}
-            startContent={<TianTiActionIcon src={logoutActionIcon} />}
+            startContent={<AiOutlineLogout aria-hidden="true" className="text-[18px]" />}
             onPress={logout}
           >
             退出登录
@@ -401,22 +405,25 @@ const TianTiSimpleApp: React.FC = () => {
         <main className="app-nodrag min-h-0 bg-[#f5f6fa]">
           <div className="app-drag flex h-11 items-center gap-3 border-b border-[#dce2ea] bg-white px-3 text-base">
             <b className="shrink-0 pl-1 font-semibold">公告</b>
-            <span className="min-w-0 truncate text-sm text-[#ff3855]">{announcementText}</span>
+            <div className="tianti-announcement-marquee min-w-0 flex-1 text-sm text-[#ff3855]">
+              <span className="tianti-announcement-marquee__content">{announcementText}</span>
+            </div>
             <div className="ml-auto shrink-0 text-[#3e4653]">- &nbsp; &times;</div>
           </div>
 
-          <div className="m-2 flex h-14 items-center justify-between rounded-[14px] bg-white px-3 text-[#3e4653] shadow-[0_12px_24px_rgba(19,32,51,0.10)]">
+          <button
+            aria-label="打开TianTi官网"
+            className="app-nodrag m-2 flex h-14 w-[calc(100%_-_16px)] items-center justify-between rounded-[14px] bg-white px-3 text-left text-[#3e4653] shadow-[0_12px_24px_rgba(19,32,51,0.10)] transition-[transform,opacity] duration-150 active:scale-[0.99]"
+            onClick={() => openAuthenticatedExternal(portalUrl)}
+          >
             <div className="min-w-0">
               <div className="truncate text-base font-semibold">TianTi官网</div>
               <div className="mt-0.5 truncate text-xs text-[#7d8796]">{portalUrl}</div>
             </div>
-            <button
-              className="app-nodrag flex h-[30px] w-[30px] items-center justify-center rounded-full bg-[#eef3f8] text-[#0e2948]"
-              onClick={() => openExternal(portalUrl)}
-            >
+            <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[#eef3f8] text-[#0e2948]">
               <MdOpenInNew />
-            </button>
-          </div>
+            </span>
+          </button>
 
           <div className="grid max-h-[calc(100vh-116px)] grid-cols-2 gap-2 overflow-y-auto px-2 pb-3">
             {nodeOptions.length === 0 ? (
@@ -425,26 +432,28 @@ const TianTiSimpleApp: React.FC = () => {
               </div>
             ) : (
               nodeOptions.map((node) => {
-                const key = `proxy-${node.groupName}-${node.proxy.name}`
+                const key = `proxy-${node.groupNames.join('|')}-${node.proxy.name}`
                 const selected = node.selected
-                const alive = node.proxy.alive
+                const status = formatTiantiNodeStatus(node.proxy)
+                const connected = status === '正常'
 
                 return (
                   <button
                     key={key}
-                    className={`app-nodrag flex h-10 min-w-0 items-center justify-between gap-2 rounded-[9px] border px-3 text-left text-base shadow-[0_4px_8px_rgba(19,32,51,0.04)] transition ${
+                    className={`app-nodrag flex h-10 min-w-0 items-center justify-between gap-2 rounded-[9px] border px-3 text-left text-base shadow-[0_4px_8px_rgba(19,32,51,0.04)] transition-[background-color,border-color,transform,opacity] duration-150 active:scale-[0.98] ${
                       selected
                         ? 'border-[#0e2948] bg-[#dfe9f5]'
                         : 'border-[#e2e6ee] bg-white hover:border-[#b9c5d2]'
                     }`}
+                    aria-busy={busyKey === key}
                     disabled={busyKey === key}
-                    onClick={() => handleProxyChange(node.groupName, node.proxy.name)}
+                    onClick={() => handleProxyChange(node.groupNames, node.proxy.name)}
                   >
                     <span className="min-w-0 truncate">{node.proxy.name}</span>
                     <span
-                      className={`shrink-0 text-sm ${alive ? 'text-[#18c76a]' : 'text-[#ff3855]'}`}
+                      className={`min-w-[42px] text-right shrink-0 text-sm ${connected ? 'text-[#18c76a]' : 'text-[#ff3855]'}`}
                     >
-                      {busyKey === key ? '切换中' : proxyDelay(node.proxy)}
+                      {status}
                     </span>
                   </button>
                 )

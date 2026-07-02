@@ -1,42 +1,62 @@
-import { FormEvent, useMemo, useState } from 'react'
+import { FormEvent, useEffect, useMemo, useState } from 'react'
 import { Button, Input } from '@heroui/react'
-import logoMark from '@renderer/assets/tianti-logo-mark.svg'
 import { useTiantiSession } from '@renderer/hooks/use-tianti-session'
+import {
+  tiantiClearRememberedCredentials as clearRememberedCredentials,
+  tiantiLoadRememberedCredentials as loadRememberedCredentials,
+  tiantiSaveRememberedCredentials as saveRememberedCredentials
+} from '@renderer/utils/ipc'
 import { IoMdEye, IoMdEyeOff } from 'react-icons/io'
+import { useNavigate } from 'react-router-dom'
+import TianTiAuthBrandPanel from './tianti-auth-brand-panel'
 
 const TiantiLogin: React.FC = () => {
-  const { state, actionLoading, error, login, openExternal, clearError } = useTiantiSession()
+  const { state, actionLoading, error, login, clearError } = useTiantiSession()
+  const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [passwordVisible, setPasswordVisible] = useState(false)
+  const [rememberPassword, setRememberPassword] = useState(false)
   const profile = state?.profile
   const canSubmit = useMemo(() => email.trim() !== '' && password.trim() !== '', [email, password])
+
+  useEffect(() => {
+    let cancelled = false
+    void loadRememberedCredentials()
+      .then((credentials) => {
+        if (cancelled || !credentials) return
+        setEmail(credentials.email)
+        setPassword(credentials.password)
+        setRememberPassword(true)
+      })
+      .catch(() => {})
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const handleSubmit = async (event: FormEvent): Promise<void> => {
     event.preventDefault()
     if (!canSubmit) return
     await login(email.trim(), password)
+    if (rememberPassword) {
+      await saveRememberedCredentials({ email: email.trim(), password })
+    } else {
+      await clearRememberedCredentials()
+    }
+  }
+
+  const inputClassNames = {
+    inputWrapper:
+      'h-[42px] rounded-[6px] border border-[#cfd7e3] bg-white shadow-none data-[hover=true]:bg-white data-[slot=input-wrapper]:!bg-white group-data-[focus=true]:border-[#0e2948]',
+    input:
+      'text-[#142033] caret-[#0e2948] data-[slot=input]:!text-[#142033] data-[slot=input]:placeholder:!text-[#7b8493]'
   }
 
   return (
     <div className="grid h-screen w-full grid-cols-[31%_69%] overflow-hidden bg-white text-[#142033]">
-      <section className="app-drag relative flex min-w-0 flex-col items-center overflow-hidden bg-[#0e2948] px-[18px] pb-[18px] pt-[34px] text-[#ede9dc]">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_22%_76%,rgba(237,235,224,0.18),transparent_16%),radial-gradient(circle_at_74%_24%,rgba(255,255,255,0.12),transparent_13%),linear-gradient(135deg,transparent_0_56%,rgba(237,235,224,0.07)_56%_57%,transparent_57%)]" />
-        <div className="pointer-events-none absolute bottom-[78px] left-[-18%] right-[-18%] h-[170px] opacity-35 bg-[linear-gradient(34deg,transparent_44%,rgba(237,235,224,0.46)_45%,transparent_46%),linear-gradient(154deg,transparent_40%,rgba(237,235,224,0.4)_41%,transparent_42%)]" />
-
-        <div className="relative z-[1] flex flex-col items-center">
-          <img src={logoMark} alt="TianTi" className="h-24 w-24 object-contain" />
-          <div className="mt-[14px] text-[27px] font-semibold leading-8">TianTi</div>
-          <div className="mt-2 max-w-full text-center text-[18px] leading-[1.22] whitespace-nowrap">
-            跨境网络 快速稳定
-          </div>
-        </div>
-
-        <div className="relative z-[1] mt-auto w-full pt-4 text-center text-xs leading-[1.9] text-[#cbd6e3]">
-          <div className="truncate">联系邮箱: {profile?.support.email ?? 'ustik261201@gmail.com'}</div>
-          <div>版本号: {profile?.version.current ?? '1.0.0'}</div>
-        </div>
-      </section>
+      <TianTiAuthBrandPanel profile={profile} />
 
       <main className="app-nodrag flex min-w-0 flex-col bg-white">
         <div className="app-drag relative flex h-12 shrink-0 items-center justify-center border-b border-[#d8dde6] bg-white text-[17px] font-normal">
@@ -63,11 +83,7 @@ const TiantiLogin: React.FC = () => {
                   clearError()
                 }}
                 autoComplete="email"
-                classNames={{
-                  inputWrapper:
-                    'h-[42px] rounded-[6px] border border-[#cfd7e3] bg-white shadow-none data-[hover=true]:bg-white group-data-[focus=true]:border-[#0e2948]',
-                  input: 'text-[#142033]'
-                }}
+                classNames={inputClassNames}
               />
             </div>
 
@@ -96,15 +112,41 @@ const TiantiLogin: React.FC = () => {
                     {passwordVisible ? <IoMdEyeOff className="text-[18px]" /> : <IoMdEye className="text-[18px]" />}
                   </button>
                 }
-                classNames={{
-                  inputWrapper:
-                    'h-[42px] rounded-[6px] border border-[#cfd7e3] bg-white shadow-none data-[hover=true]:bg-white group-data-[focus=true]:border-[#0e2948]',
-                  input: 'text-[#142033]'
-                }}
+                classNames={inputClassNames}
               />
             </div>
 
-            {error && <div className="mb-[18px] text-sm text-danger">{error}</div>}
+            {error && <div className="mb-[14px] text-sm text-danger">{error}</div>}
+
+            <div className="remember-row mb-[18px] flex items-center justify-between text-sm text-[#142033]">
+              <label
+                className="app-nodrag group inline-flex cursor-pointer select-none items-center gap-[8px]"
+                htmlFor="tianti-login-remember"
+              >
+                <input
+                  id="tianti-login-remember"
+                  type="checkbox"
+                  checked={rememberPassword}
+                  onChange={(event) => setRememberPassword(event.currentTarget.checked)}
+                  className="peer sr-only"
+                />
+                <span
+                  id="tianti-login-remember-control"
+                  aria-hidden="true"
+                  className="flex h-[17px] w-[17px] items-center justify-center rounded-[4px] border border-[#b7c2d0] bg-white transition-colors peer-checked:border-[#0e2948] peer-checked:bg-[#0e2948] group-hover:border-[#0e2948]"
+                >
+                  <span className="h-[8px] w-[4px] rotate-45 border-b-[2px] border-r-[2px] border-white" />
+                </span>
+                <span className="leading-none">记住密码</span>
+              </label>
+              <Button
+                className="h-auto min-w-0 bg-transparent px-0 text-sm text-[#0e2948]"
+                variant="light"
+                onPress={() => navigate('/forgetpassword')}
+              >
+                忘记密码
+              </Button>
+            </div>
 
             <Button
               className="mt-1 h-[42px] w-full rounded-[6px] bg-[#0e2948] font-semibold text-[#ede9dc]"
@@ -115,22 +157,13 @@ const TiantiLogin: React.FC = () => {
               登录
             </Button>
 
-            <div className="mt-[14px] flex items-center justify-between text-base text-[#142033]">
+            <div className="mt-[14px] flex items-center justify-center text-base text-[#142033]">
               <Button
                 className="h-auto min-w-0 bg-transparent px-0 text-base text-[#142033]"
                 variant="light"
-                onPress={() => profile?.urls.register && openExternal(profile.urls.register)}
+                onPress={() => navigate('/register')}
               >
                 注册
-              </Button>
-              <Button
-                className="h-auto min-w-0 bg-transparent px-0 text-base text-[#142033]"
-                variant="light"
-                onPress={() =>
-                  profile?.urls.forgot_password && openExternal(profile.urls.forgot_password)
-                }
-              >
-                忘记密码
               </Button>
             </div>
           </form>

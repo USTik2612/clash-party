@@ -35,8 +35,23 @@ interface IpcApi {
   // TianTi
   tiantiGetState: () => Promise<TiantiClientState>
   tiantiLogin: (email: string, password: string) => Promise<TiantiClientState>
+  tiantiRegister: (
+    email: string,
+    password: string,
+    emailCode: string,
+    inviteCode?: string
+  ) => Promise<TiantiClientState>
   tiantiLogout: () => Promise<{ ok: true }>
+  tiantiResetPassword: (email: string, password: string, emailCode: string) => Promise<{ ok?: boolean }>
+  tiantiSendEmailCode: (email: string) => Promise<{ ok?: boolean }>
+  tiantiLoadRememberedCredentials: () => Promise<{ email: string; password: string } | null>
+  tiantiSaveRememberedCredentials: (credentials: {
+    email: string
+    password: string
+  }) => Promise<{ ok: true }>
+  tiantiClearRememberedCredentials: () => Promise<{ ok: true }>
   tiantiOpenExternal: (url: string) => Promise<{ ok: true }>
+  tiantiOpenAuthenticatedExternal: (url: string) => Promise<{ ok: true }>
   // Mihomo API
   mihomoVersion: () => Promise<IMihomoVersion>
   mihomoCloseConnection: (id: string) => Promise<void>
@@ -200,8 +215,15 @@ export const {
   // TianTi
   tiantiGetState,
   tiantiLogin,
+  tiantiRegister,
   tiantiLogout,
+  tiantiResetPassword,
+  tiantiSendEmailCode,
+  tiantiLoadRememberedCredentials,
+  tiantiSaveRememberedCredentials,
+  tiantiClearRememberedCredentials,
   tiantiOpenExternal,
+  tiantiOpenAuthenticatedExternal,
   // Mihomo API
   mihomoVersion,
   mihomoCloseConnection,

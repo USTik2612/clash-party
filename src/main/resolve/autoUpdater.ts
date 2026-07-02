@@ -82,11 +82,13 @@ export async function downloadAndInstallUpdate(version: string): Promise<void> {
     await Promise.all([getControledMihomoConfig(), getAppConfig()])
   const githubBase = `https://github.com/mihomo-party-org/mihomo-party/releases/download/v${version}/`
   const fileMap = {
-    'win32-x64': `clash-party-windows-${version}-x64-setup.exe`,
-    'win32-ia32': `clash-party-windows-${version}-ia32-setup.exe`,
-    'win32-arm64': `clash-party-windows-${version}-arm64-setup.exe`,
-    'darwin-x64': `clash-party-macos-${version}-x64.pkg`,
-    'darwin-arm64': `clash-party-macos-${version}-arm64.pkg`
+    'win32-x64': `tianti-windows-${version}-x64-setup.exe`,
+    'win32-ia32': `tianti-windows-${version}-ia32-setup.exe`,
+    'win32-arm64': `tianti-windows-${version}-arm64-setup.exe`,
+    'darwin-x64': `tianti-macos-${version}-x64.pkg`,
+    'darwin-arm64': `tianti-macos-${version}-arm64.pkg`,
+    'darwin-catalina-x64': `tianti-catalina-${version}-x64.pkg`,
+    'darwin-catalina-arm64': `tianti-catalina-${version}-arm64.pkg`
   }
   let file = fileMap[`${process.platform}-${process.arch}`]
   if (isPortable()) {
@@ -103,7 +105,7 @@ export async function downloadAndInstallUpdate(version: string): Promise<void> {
       .toString()
       .trim()
     if (parseInt(productVersion) < 11) {
-      file = file.replace('macos', 'catalina')
+      file = fileMap[`darwin-catalina-${process.arch}`]
     }
   }
   const proxy = { protocol: 'http' as const, host: '127.0.0.1', port: mixedPort }

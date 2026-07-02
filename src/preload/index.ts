@@ -5,8 +5,15 @@ const validInvokeChannels = [
   // TianTi
   'tiantiGetState',
   'tiantiLogin',
+  'tiantiRegister',
   'tiantiLogout',
+  'tiantiResetPassword',
+  'tiantiSendEmailCode',
+  'tiantiLoadRememberedCredentials',
+  'tiantiSaveRememberedCredentials',
+  'tiantiClearRememberedCredentials',
   'tiantiOpenExternal',
+  'tiantiOpenAuthenticatedExternal',
   // Mihomo API
   'mihomoVersion',
   'mihomoCloseConnection',
@@ -172,6 +179,7 @@ const validListenChannels = [
   'controledMihomoConfigUpdated',
   'profileConfigUpdated',
   'groupsUpdated',
+  'core-started',
   'rulesUpdated',
   'updateDownloadProgress'
 ] as const

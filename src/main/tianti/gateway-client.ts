@@ -43,6 +43,29 @@ export interface TianTiAnnouncementResponse {
   announcements: Array<{ title: string; content: string }>
 }
 
+export interface TianTiAuthResponse {
+  ok?: boolean
+  [key: string]: unknown
+}
+
+export interface TianTiWebHandoffResponse {
+  url: string
+  expires_in: number
+}
+
+interface TianTiGatewayErrorResponse {
+  code?: unknown
+  message?: unknown
+}
+
+function getLocalizedGatewayMessage(code: unknown): string | null {
+  if (code === 'account_disabled') return '账号已被禁用，请联系客服'
+  if (code === 'too_many_attempts') return '操作过于频繁，请稍后重试'
+  if (code === 'invalid_credentials') return '登录失败，请检查账号密码或稍后重试'
+  if (code === 'unauthorized') return '登录已失效，请重新登录'
+  return null
+}
+
 export interface TianTiGatewayClientOptions {
   baseUrl?: string
   platform: TianTiClientPlatform
@@ -91,6 +114,45 @@ export class TianTiGatewayClient {
     })
   }
 
+  async sendEmailCode(email: string): Promise<TianTiAuthResponse> {
+    return this.request<TianTiAuthResponse>('/api/client/v1/auth/send-code', {
+      method: 'POST',
+      body: { email }
+    })
+  }
+
+  async register(
+    email: string,
+    password: string,
+    emailCode: string,
+    inviteCode?: string
+  ): Promise<TianTiLoginResponse> {
+    return this.request<TianTiLoginResponse>('/api/client/v1/auth/register', {
+      method: 'POST',
+      body: {
+        email,
+        password,
+        email_code: emailCode,
+        invite_code: inviteCode?.trim() ?? ''
+      }
+    })
+  }
+
+  async resetPassword(
+    email: string,
+    password: string,
+    emailCode: string
+  ): Promise<TianTiAuthResponse> {
+    return this.request<TianTiAuthResponse>('/api/client/v1/auth/reset-password', {
+      method: 'POST',
+      body: {
+        email,
+        password,
+        email_code: emailCode
+      }
+    })
+  }
+
   async getConfig(
     accessToken: string,
     format: Extract<TianTiConfigFormat, 'mihomo' | 'clash'> = 'mihomo'
@@ -99,6 +161,14 @@ export class TianTiGatewayClient {
     return this.request<TianTiConfigResponse>(`/api/client/v1/config?${query.toString()}`, {
       method: 'GET',
       accessToken
+    })
+  }
+
+  async createWebHandoff(accessToken: string, targetUrl: string): Promise<TianTiWebHandoffResponse> {
+    return this.request<TianTiWebHandoffResponse>('/api/client/v1/web-handoff', {
+      method: 'POST',
+      accessToken,
+      body: { target_url: targetUrl }
     })
   }
 
@@ -135,10 +205,23 @@ export class TianTiGatewayClient {
       body: options.body ? JSON.stringify(options.body) : undefined
     })
 
+    const payload = (await response.json().catch(() => null)) as T | TianTiGatewayErrorResponse | null
+
     if (!response.ok) {
-      throw new Error('Gateway request failed')
+      const errorPayload = payload as TianTiGatewayErrorResponse | null
+      const gatewayMessage =
+        typeof errorPayload?.message === 'string' ? errorPayload.message.trim() : ''
+      const shouldShowGatewayValidationMessage =
+        response.status === 400 &&
+        errorPayload?.code === 'xboard_request_failed'
+      const localizedGatewayMessage = getLocalizedGatewayMessage(errorPayload?.code)
+      const message =
+        shouldShowGatewayValidationMessage && gatewayMessage
+          ? gatewayMessage
+          : localizedGatewayMessage ?? '请求失败，请稍后重试'
+      throw new Error(message)
     }
 
-    return (await response.json()) as T
+    return payload as T
   }
 }

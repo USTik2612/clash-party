@@ -2,7 +2,7 @@ import { ReactNode } from 'react'
 import { Spinner } from '@heroui/react'
 import logo from '@renderer/assets/tianti-logo.svg'
 import { useTiantiSession } from '@renderer/hooks/use-tianti-session'
-import TiantiLogin from './tianti-login'
+import TiantiAuthRoutes from '@renderer/routes/tianti-auth-routes'
 
 const TiantiAuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { state, loading } = useTiantiSession()
@@ -19,7 +19,7 @@ const TiantiAuthGate: React.FC<{ children: ReactNode }> = ({ children }) => {
   }
 
   if (!state.signedIn) {
-    return <TiantiLogin />
+    return <TiantiAuthRoutes />
   }
 
   return <>{children}</>

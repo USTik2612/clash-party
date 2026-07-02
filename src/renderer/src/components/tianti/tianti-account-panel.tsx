@@ -18,6 +18,17 @@ function formatBytes(value: number): string {
   return `${(value / 1024 ** index).toFixed(index === 0 ? 0 : 1)} ${units[index]}`
 }
 
+function formatAccountExpiry(account: { expired_at?: unknown; status?: unknown }): string {
+  if (
+    account.status === 'no_active_plan' ||
+    account.status === 'plan_expired' ||
+    account.status === 'traffic_exhausted'
+  ) {
+    return '订阅过期请续费'
+  }
+  return asText(account.expired_at)
+}
+
 const TiantiAccountPanel: React.FC<{ iconOnly?: boolean }> = ({ iconOnly = false }) => {
   const { state, actionLoading, logout, openExternal } = useTiantiSession()
   if (!state?.signedIn || !state.session) return null
@@ -58,7 +69,7 @@ const TiantiAccountPanel: React.FC<{ iconOnly?: boolean }> = ({ iconOnly = false
         </div>
         <div className="flex justify-between gap-3">
           <span className="text-[#66758a] dark:text-[#aab6c4]">到期</span>
-          <span className="truncate font-medium">{asText(account.expired_at)}</span>
+          <span className="truncate font-medium">{formatAccountExpiry(account)}</span>
         </div>
         <div className="flex justify-between gap-3">
           <span className="text-[#66758a] dark:text-[#aab6c4]">剩余</span>

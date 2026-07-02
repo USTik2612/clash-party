@@ -61,6 +61,18 @@ test('saves and loads TianTi session data without password fields', async () => 
   })
 })
 
+test('loads TianTi session files written with a UTF-8 BOM', async () => {
+  await withStore(async (store, filePath) => {
+    await import('node:fs/promises').then(({ writeFile }) =>
+      writeFile(filePath, `\uFEFF${JSON.stringify(createSession())}`, 'utf8')
+    )
+
+    const loaded = await store.loadSession()
+
+    assert.deepEqual(loaded, createSession())
+  })
+})
+
 test('rejects accidental password persistence', async () => {
   await withStore(async (store) => {
     const unsafe = { ...createSession(), password: 'secret-password' }

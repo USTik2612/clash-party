@@ -77,6 +77,43 @@
   -webkit-app-region: drag;
 }
 
+.tianti-announcement-marquee {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.tianti-announcement-marquee__content {
+  display: inline-block;
+  min-width: 100%;
+  padding-left: 100%;
+  animation: tianti-marquee 18s linear infinite;
+}
+
+.tianti-announcement-marquee:hover .tianti-announcement-marquee__content {
+  animation-play-state: paused;
+}
+
+@keyframes tianti-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tianti-announcement-marquee {
+    overflow-x: auto;
+  }
+
+  .tianti-announcement-marquee__content {
+    min-width: 0;
+    padding-left: 0;
+    animation: none;
+  }
+}
+
 * {
   user-select: none;
 }

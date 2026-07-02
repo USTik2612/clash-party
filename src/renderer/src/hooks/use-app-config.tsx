@@ -35,7 +35,7 @@ const AppConfigContextWrapper: React.FC<{ children: ReactNode }> = ({ children }
       } catch (e) {
         await showError(e, t('common.error.updateAppConfigFailed'))
       } finally {
-        mutate()
+        await mutate()
       }
     },
     [mutate, t]

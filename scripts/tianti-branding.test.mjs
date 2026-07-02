@@ -48,3 +48,69 @@ test('visible desktop runtime labels use TianTi branding', async () => {
   assert.match(autoRunSource, /StartupWMClass=tianti/)
   assert.match(autoRunSource, /Comment=TianTi/)
 })
+
+test('desktop package excludes generated artifacts and local runtime state', async () => {
+  const builderConfig = YAML.parse(await readText('electron-builder.yml'))
+  const files = builderConfig.files ?? []
+
+  for (const pattern of [
+    '!dist/**',
+    '!artifacts/**',
+    '!runtime/**',
+    '!.githooks/**',
+    '!.worktrees/**'
+  ]) {
+    assert.ok(files.includes(pattern), `electron-builder.yml files must include ${pattern}`)
+  }
+})
+
+test('mac release build refreshes platform-specific runtime resources before packaging', async () => {
+  const packageJson = JSON.parse(await readText('package.json'))
+  const workflow = await readText('.github/workflows/build.yml')
+
+  assert.equal(
+    packageJson.scripts['build:mac'],
+    'pnpm run prepare --${npm_config_target_arch:-$npm_config_arch} && electron-vite build && electron-builder --publish never --mac'
+  )
+  assert.equal(
+    packageJson.scripts['build:mac:dev'],
+    'pnpm run prepare:dev && electron-vite build && electron-builder --publish never --mac'
+  )
+  assert.doesNotMatch(workflow, /pnpm build:mac --\$\{\{\s*matrix\.arch\s*\}\}/)
+  assert.match(workflow, /npm_config_target_arch: \$\{\{\s*matrix\.arch\s*\}\}/)
+  assert.match(workflow, /pnpm build:mac/)
+})
+
+test('mac pkg explicitly installs the privileged helper scripts required for proxy control', async () => {
+  const builderConfig = YAML.parse(await readText('electron-builder.yml'))
+  const preinstall = await readText('build/pkg-scripts/preinstall')
+  const postinstall = await readText('build/pkg-scripts/postinstall')
+
+  assert.equal(builderConfig.pkg.scripts, 'pkg-scripts')
+  assert.equal(builderConfig.pkg.allowAnywhere, false)
+  assert.equal(builderConfig.pkg.allowCurrentUserHome, false)
+  assert.match(preinstall, /party\.mihomo\.helper/)
+  assert.match(postinstall, /\/Library\/PrivilegedHelperTools\/party\.mihomo\.helper/)
+  assert.match(postinstall, /launchctl[\s\S]*party\.mihomo\.helper/)
+})
+
+test('release download and auto-update filenames match TianTi artifact names', async () => {
+  const autoUpdaterSource = await readText('src/main/resolve/autoUpdater.ts')
+  const versionUtilsSource = await readText('scripts/version-utils.mjs')
+  const copyLegacySource = await readText('scripts/copy-legacy-artifacts.mjs')
+
+  assert.doesNotMatch(autoUpdaterSource, /clash-party-(windows|macos|catalina)-/)
+  assert.match(autoUpdaterSource, /tianti-windows-/)
+  assert.match(autoUpdaterSource, /tianti-macos-/)
+  assert.match(autoUpdaterSource, /tianti-catalina-/)
+
+  assert.doesNotMatch(versionUtilsSource, /clash-party-(windows|macos|catalina|linux)-/)
+  assert.match(versionUtilsSource, /tianti-windows-/)
+  assert.match(versionUtilsSource, /tianti-macos-/)
+  assert.match(versionUtilsSource, /tianti-catalina-/)
+  assert.match(versionUtilsSource, /tianti-linux-/)
+
+  assert.match(copyLegacySource, /file\.includes\('tianti-'\)/)
+  assert.match(copyLegacySource, /file\.replace\('tianti-', 'clash-party-'\)/)
+  assert.match(copyLegacySource, /file\.replace\('tianti-', 'mihomo-party-'\)/)
+})

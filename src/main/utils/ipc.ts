@@ -129,7 +129,19 @@ import { getIconDataURL } from './icon'
 import { getAppName } from './appName'
 import { logDir, rulePath } from './dirs'
 import { installMihomoCore, getGitHubTags, clearVersionCache } from './github'
-import { tiantiGetState, tiantiLogin, tiantiLogout, tiantiOpenExternal } from '../tianti/runtime'
+import {
+  tiantiGetState,
+  tiantiLogin,
+  tiantiRegister,
+  tiantiLogout,
+  tiantiResetPassword,
+  tiantiSendEmailCode,
+  tiantiLoadRememberedCredentials,
+  tiantiSaveRememberedCredentials,
+  tiantiClearRememberedCredentials,
+  tiantiOpenAuthenticatedExternal,
+  tiantiOpenExternal
+} from '../tianti/runtime'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AsyncFn = (...args: any[]) => Promise<any>
@@ -223,8 +235,15 @@ const asyncHandlers: Record<string, AsyncFn> = {
   // TianTi
   tiantiGetState,
   tiantiLogin,
+  tiantiRegister,
   tiantiLogout,
+  tiantiResetPassword,
+  tiantiSendEmailCode,
+  tiantiLoadRememberedCredentials,
+  tiantiSaveRememberedCredentials,
+  tiantiClearRememberedCredentials,
   tiantiOpenExternal,
+  tiantiOpenAuthenticatedExternal,
   // Mihomo API
   mihomoVersion,
   mihomoCloseConnection,

@@ -10,6 +10,11 @@ files:
   - '!images/*'
   - '!scripts/*'
   - '!extra/*'
+  - '!dist/**'
+  - '!artifacts/**'
+  - '!runtime/**'
+  - '!.githooks/**'
+  - '!.worktrees/**'
   - '!tailwind.config.js'
   - '!postcss.config.js'
   - '!electron.vite.config.{js,ts,mjs,cjs}'
@@ -50,6 +55,7 @@ mac:
   notarize: false
   artifactName: tianti-macos-${version}-${arch}.${ext}
 pkg:
+  scripts: pkg-scripts
   allowAnywhere: false
   allowCurrentUserHome: false
   isRelocatable: false

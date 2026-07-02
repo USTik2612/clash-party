@@ -34,7 +34,7 @@ export class FileTianTiSessionStore {
   async loadSession(): Promise<TianTiStoredSession | null> {
     try {
       const text = await readFile(this.options.sessionFilePath, 'utf8')
-      return JSON.parse(text) as TianTiStoredSession
+      return JSON.parse(text.replace(/^\uFEFF/, '')) as TianTiStoredSession
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
       throw error

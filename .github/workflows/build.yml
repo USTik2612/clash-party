@@ -374,7 +374,7 @@ jobs:
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
         run: |
           chmod +x build/pkg-scripts/postinstall build/pkg-scripts/preinstall
-          pnpm build:mac --${{ matrix.arch }}
+          pnpm build:mac
       - name: Setup temporary installer signing keychain
         uses: apple-actions/import-codesign-certs@v6
         with:
@@ -473,7 +473,7 @@ jobs:
         run: |
           sed -i "" -e "s/macos/catalina/" electron-builder.yml
           chmod +x build/pkg-scripts/postinstall build/pkg-scripts/preinstall
-          pnpm build:mac --${{ matrix.arch }}
+          pnpm build:mac
       - name: Setup temporary installer signing keychain
         uses: apple-actions/import-codesign-certs@v6
         with:

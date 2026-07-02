@@ -57,6 +57,69 @@ function createSafeEnv(baseEnv, sandboxRoot, tmpDir) {
   return env
 }
 
+export function realTunSmokeActions({ baselineIp, outboundIpUrl }) {
+  const tunPatch = { tun: { enable: true }, dns: { enable: true } }
+
+  return [
+    {
+      type: 'invoke',
+      channel: 'patchControledMihomoConfig',
+      args: [{ mode: 'rule', ...tunPatch }],
+      timeoutMs: 20000,
+      label: 'enable-rule-tun'
+    },
+    {
+      type: 'invoke',
+      channel: 'patchMihomoConfig',
+      args: [{ mode: 'rule' }],
+      timeoutMs: 10000,
+      label: 'patch-rule-mode'
+    },
+    {
+      type: 'waitMs',
+      ms: 5000,
+      label: 'wait-rule-tun-route'
+    },
+    {
+      type: 'assertInvokePath',
+      channel: 'fetchIPInfo',
+      args: [outboundIpUrl],
+      path: 'ip',
+      notEquals: baselineIp,
+      timeoutMs: 30000,
+      label: 'rule-tun-outbound-ip'
+    },
+    {
+      type: 'invoke',
+      channel: 'patchControledMihomoConfig',
+      args: [{ mode: 'global', ...tunPatch }],
+      timeoutMs: 20000,
+      label: 'switch-global-mode'
+    },
+    {
+      type: 'invoke',
+      channel: 'patchMihomoConfig',
+      args: [{ mode: 'global' }],
+      timeoutMs: 10000,
+      label: 'patch-global-mode'
+    },
+    {
+      type: 'waitMs',
+      ms: 5000,
+      label: 'wait-global-tun-route'
+    },
+    {
+      type: 'assertInvokePath',
+      channel: 'fetchIPInfo',
+      args: [outboundIpUrl],
+      path: 'ip',
+      notEquals: baselineIp,
+      timeoutMs: 30000,
+      label: 'global-tun-outbound-ip'
+    }
+  ]
+}
+
 function createCorepackStep({ name, args, platform, env }) {
   if (platform === 'win32') {
     return {
@@ -79,9 +142,18 @@ export function createSafeVerifyPlan({
 } = {}) {
   const smokeTimeoutMs = Number(flagValue(argv, '--smoke-timeout-ms') || '3000')
   const launchSmoke = hasFlag(argv, '--launch-smoke')
+  const realTunOutboundSmoke = hasFlag(argv, '--real-tun-outbound-smoke')
+  const baselineIp = flagValue(argv, '--baseline-ip')
+  const outboundIpUrl = flagValue(argv, '--outbound-ip-url') || 'https://api.ipify.org?format=json'
+  const evidencePath = flagValue(argv, '--evidence') || path.join(sandboxRoot, 'real-tun-outbound.log')
+  const realTunUserDataDir = flagValue(argv, '--user-data-dir')
   const tmpDir = path.join(sandboxRoot, 'tmp')
   const commandEnv = baseRunEnv(baseEnv)
   const safeEnv = createSafeEnv(baseEnv, sandboxRoot, tmpDir)
+
+  if (realTunOutboundSmoke && !baselineIp) {
+    throw new Error('--baseline-ip is required for --real-tun-outbound-smoke')
+  }
 
   const safeSmokeArgs = ['scripts/safe-smoke.mjs']
   if (launchSmoke) {
@@ -89,33 +161,67 @@ export function createSafeVerifyPlan({
   }
   safeSmokeArgs.push('--sandbox-root', sandboxRoot, '--timeout-ms', String(smokeTimeoutMs))
 
+  const realTunSmokeArgs = [
+    'scripts/safe-smoke.mjs',
+    '--launch',
+    '--allow-core-start',
+    '--sandbox-root',
+    sandboxRoot,
+    '--timeout-ms',
+    String(Math.max(smokeTimeoutMs, 90000))
+  ]
+  if (realTunUserDataDir) {
+    realTunSmokeArgs.push('--user-data-dir', realTunUserDataDir)
+  }
+
+  const realTunEnv = {
+    ...safeEnv,
+    TIANTI_DISABLE_AUTO_CORE_START: 'false',
+    TIANTI_SMOKE_LOG_PATH: evidencePath,
+    TIANTI_SMOKE_ACTIONS_JSON: realTunOutboundSmoke
+      ? JSON.stringify(realTunSmokeActions({ baselineIp, outboundIpUrl }))
+      : undefined
+  }
+
+  const steps = [
+    createCorepackStep({
+      name: 'tianti tests',
+      args: ['pnpm', 'run', 'test:tianti'],
+      platform,
+      env: commandEnv
+    }),
+    createCorepackStep({
+      name: 'typecheck',
+      args: ['pnpm', 'run', 'typecheck'],
+      platform,
+      env: commandEnv
+    }),
+    createCorepackStep({
+      name: 'build',
+      args: ['pnpm', 'exec', 'electron-vite', 'build'],
+      platform,
+      env: commandEnv
+    }),
+    { name: 'safe smoke', command: process.execPath, args: safeSmokeArgs, env: safeEnv }
+  ]
+
+  if (realTunOutboundSmoke) {
+    steps.push({
+      name: 'real tun outbound smoke',
+      command: process.execPath,
+      args: realTunSmokeArgs,
+      env: realTunEnv
+    })
+  }
+
   return {
     cwd,
     launchSmoke,
+    realTunOutboundSmoke,
     sandboxRoot,
     smokeTimeoutMs,
-    env: safeEnv,
-    steps: [
-      createCorepackStep({
-        name: 'tianti tests',
-        args: ['pnpm', 'run', 'test:tianti'],
-        platform,
-        env: commandEnv
-      }),
-      createCorepackStep({
-        name: 'typecheck',
-        args: ['pnpm', 'run', 'typecheck'],
-        platform,
-        env: commandEnv
-      }),
-      createCorepackStep({
-        name: 'build',
-        args: ['pnpm', 'exec', 'electron-vite', 'build'],
-        platform,
-        env: commandEnv
-      }),
-      { name: 'safe smoke', command: process.execPath, args: safeSmokeArgs, env: safeEnv }
-    ]
+    env: realTunOutboundSmoke ? realTunEnv : safeEnv,
+    steps
   }
 }
 
@@ -125,6 +231,7 @@ export function formatSafeVerifyPlan(plan) {
     `[safe-verify] cwd: ${plan.cwd}`,
     `[safe-verify] sandboxRoot: ${plan.sandboxRoot}`,
     `[safe-verify] launchSmoke: ${plan.launchSmoke}`,
+    `[safe-verify] realTunOutboundSmoke: ${plan.realTunOutboundSmoke}`,
     `[safe-verify] smokeTimeoutMs: ${plan.smokeTimeoutMs}`,
     '[safe-verify] env: TIANTI_DISABLE_AUTO_CORE_START=true',
     '[safe-verify] env: TIANTI_ALLOW_BLIND_MIHOMO_CLEANUP=false',

@@ -24,8 +24,10 @@ export const GroupsProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       mutate()
     }
     window.electron.ipcRenderer.on('groupsUpdated', handler)
+    window.electron.ipcRenderer.on('core-started', handler)
     return (): void => {
       window.electron.ipcRenderer.removeListener('groupsUpdated', handler)
+      window.electron.ipcRenderer.removeListener('core-started', handler)
     }
   }, [mutate])
 

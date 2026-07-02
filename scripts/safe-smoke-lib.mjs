@@ -41,24 +41,38 @@ export function createSafeSmokePlan({
 } = {}) {
   const tmpDir = path.join(sandboxRoot, 'tmp')
   const env = { ...baseEnv }
+  const allowCoreStart = hasFlag(argv, '--allow-core-start')
+  const screenshotPath = flagValue(argv, '--screenshot')
+  const screenshotDelayMs = Number(flagValue(argv, '--screenshot-delay-ms') || '3000')
+  const userDataDir = flagValue(argv, '--user-data-dir') || path.join(sandboxRoot, 'userdata')
 
   delete env.ELECTRON_RUN_AS_NODE
 
-  env.TIANTI_DISABLE_AUTO_CORE_START = 'true'
+  env.TIANTI_DISABLE_AUTO_CORE_START = allowCoreStart ? 'false' : 'true'
   env.TIANTI_ALLOW_BLIND_MIHOMO_CLEANUP = 'false'
   env.TIANTI_ALLOW_PIPE_PROCESS_CLEANUP = 'false'
   env.TIANTI_DISABLE_SYSTEM_PROXY_SYNC = 'true'
   env.APPDATA = path.join(sandboxRoot, 'appdata')
   env.LOCALAPPDATA = path.join(sandboxRoot, 'localappdata')
-  env.TIANTI_USER_DATA_DIR = path.join(sandboxRoot, 'userdata')
+  env.TIANTI_USER_DATA_DIR = userDataDir
   env.TEMP = tmpDir
   env.TMP = tmpDir
+
+  if (screenshotPath) {
+    env.TIANTI_SMOKE_SCREENSHOT_PATH = screenshotPath
+    env.TIANTI_SMOKE_SCREENSHOT_DELAY_MS = String(
+      Number.isFinite(screenshotDelayMs) && screenshotDelayMs > 0 ? screenshotDelayMs : 3000
+    )
+  }
 
   return {
     cwd,
     launch: hasFlag(argv, '--launch'),
     timeoutMs: parseTimeoutMs(argv),
     sandboxRoot,
+    allowCoreStart,
+    screenshotPath,
+    screenshotDelayMs: Number.isFinite(screenshotDelayMs) ? screenshotDelayMs : 3000,
     appDataDir: env.APPDATA,
     localAppDataDir: env.LOCALAPPDATA,
     userDataDir: env.TIANTI_USER_DATA_DIR,
@@ -99,16 +113,20 @@ export function formatSafeSmokePlan(plan) {
     '[safe-smoke] TianTi safe smoke plan',
     `[safe-smoke] mode: ${plan.launch ? 'launch' : 'dry-run'}`,
     `[safe-smoke] sandboxRoot: ${plan.sandboxRoot}`,
+    `[safe-smoke] allowCoreStart: ${plan.allowCoreStart}`,
     `[safe-smoke] APPDATA: ${plan.appDataDir}`,
     `[safe-smoke] LOCALAPPDATA: ${plan.localAppDataDir}`,
     `[safe-smoke] TIANTI_USER_DATA_DIR: ${plan.userDataDir}`,
     `[safe-smoke] TEMP/TMP: ${plan.tempDir}`,
+    plan.screenshotPath ? `[safe-smoke] screenshot: ${plan.screenshotPath}` : null,
     '[safe-smoke] TIANTI_DISABLE_AUTO_CORE_START=true',
     '[safe-smoke] TIANTI_ALLOW_BLIND_MIHOMO_CLEANUP=false',
     '[safe-smoke] TIANTI_ALLOW_PIPE_PROCESS_CLEANUP=false',
     '[safe-smoke] TIANTI_DISABLE_SYSTEM_PROXY_SYNC=true',
     '[safe-smoke] ELECTRON_RUN_AS_NODE removed from child env'
-  ].join('\n')
+  ]
+    .filter(Boolean)
+    .join('\n')
 }
 
 export async function launchSafeSmoke(plan, { spawnFn = spawn, electronBinary } = {}) {

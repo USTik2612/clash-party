@@ -33,7 +33,7 @@ test('fetches public TianTi client profile', async () => {
       urls: {
         portal: 'https://app.tianti.online/',
         register: 'https://app.tianti.online/#/register',
-        forgot_password: 'https://app.tianti.online/#/forget',
+        forgot_password: 'https://app.tianti.online/#/forgetpassword',
         renew: 'https://app.tianti.online/#/plan',
         support: 'https://app.tianti.online/#/dashboard?tianti_contact=1'
       }
@@ -92,6 +92,88 @@ test('posts login payload without persisting password', async () => {
   })
 })
 
+test('sends email verification codes through the client auth proxy', async () => {
+  const { fetch, calls } = createFetch([{ ok: true }])
+  const client = new TianTiGatewayClient({
+    baseUrl: 'https://app.tianti.online/',
+    platform: 'windows',
+    appVersion: '1.0.0',
+    deviceName: 'DESKTOP-001',
+    fetch
+  })
+
+  await client.sendEmailCode('employee@example.com')
+
+  assert.equal(calls[0].url, 'https://app.tianti.online/api/client/v1/auth/send-code')
+  assert.equal(calls[0].init?.method, 'POST')
+  assert.deepEqual(JSON.parse(String(calls[0].init?.body)), { email: 'employee@example.com' })
+})
+
+test('registers through the client auth proxy with optional invite code', async () => {
+  const { fetch, calls } = createFetch([{ ok: true }])
+  const client = new TianTiGatewayClient({
+    baseUrl: 'https://app.tianti.online/',
+    platform: 'windows',
+    appVersion: '1.0.0',
+    deviceName: 'DESKTOP-001',
+    fetch
+  })
+
+  await client.register('employee@example.com', 'secret-password', '123456', 'INVITE-123')
+
+  assert.equal(calls[0].url, 'https://app.tianti.online/api/client/v1/auth/register')
+  assert.equal(calls[0].init?.method, 'POST')
+  assert.deepEqual(JSON.parse(String(calls[0].init?.body)), {
+    email: 'employee@example.com',
+    password: 'secret-password',
+    email_code: '123456',
+    invite_code: 'INVITE-123'
+  })
+})
+
+test('registers through the client auth proxy with a blank invite code when omitted', async () => {
+  const { fetch, calls } = createFetch([{ ok: true }])
+  const client = new TianTiGatewayClient({
+    baseUrl: 'https://app.tianti.online/',
+    platform: 'windows',
+    appVersion: '1.0.0',
+    deviceName: 'DESKTOP-001',
+    fetch
+  })
+
+  await client.register('employee@example.com', 'secret-password', '123456')
+
+  assert.equal(calls[0].url, 'https://app.tianti.online/api/client/v1/auth/register')
+  assert.equal(calls[0].init?.method, 'POST')
+  assert.deepEqual(JSON.parse(String(calls[0].init?.body)), {
+    email: 'employee@example.com',
+    password: 'secret-password',
+    email_code: '123456',
+    invite_code: ''
+  })
+})
+
+test('resets password through the client auth proxy', async () => {
+  const { fetch, calls } = createFetch([{ ok: true }])
+  const client = new TianTiGatewayClient({
+    baseUrl: 'https://app.tianti.online/',
+    platform: 'windows',
+    appVersion: '1.0.0',
+    deviceName: 'DESKTOP-001',
+    fetch
+  })
+
+  await client.resetPassword('employee@example.com', 'new-password', '654321')
+
+  assert.equal(calls[0].url, 'https://app.tianti.online/api/client/v1/auth/reset-password')
+  assert.equal(calls[0].init?.method, 'POST')
+  assert.deepEqual(JSON.parse(String(calls[0].init?.body)), {
+    email: 'employee@example.com',
+    password: 'new-password',
+    email_code: '654321'
+  })
+})
+
 test('fetches mihomo config with bearer token and hides raw subscription fields', async () => {
   const { fetch, calls } = createFetch([
     {
@@ -128,7 +210,33 @@ test('fetches mihomo config with bearer token and hides raw subscription fields'
   assert.equal((calls[0].init?.headers as Record<string, string>).authorization, 'Bearer access-token')
 })
 
-test('throws a generic error for non-success responses', async () => {
+test('creates authenticated web handoff with bearer token and target url', async () => {
+  const { fetch, calls } = createFetch([
+    {
+      url: 'https://app.tianti.online/api/client/v1/web-handoff/consume?handoff=sealed&redirect=%2F%23%2Fplan',
+      expires_in: 60
+    }
+  ])
+  const client = new TianTiGatewayClient({
+    baseUrl: 'https://app.tianti.online',
+    platform: 'windows',
+    appVersion: '1.0.0',
+    deviceName: 'DESKTOP-001',
+    fetch
+  })
+
+  const handoff = await client.createWebHandoff('access-token', 'https://app.tianti.online/#/plan')
+
+  assert.equal(handoff.expires_in, 60)
+  assert.equal(calls[0].url, 'https://app.tianti.online/api/client/v1/web-handoff')
+  assert.equal(calls[0].init?.method, 'POST')
+  assert.equal((calls[0].init?.headers as Record<string, string>).authorization, 'Bearer access-token')
+  assert.deepEqual(JSON.parse(String(calls[0].init?.body)), {
+    target_url: 'https://app.tianti.online/#/plan'
+  })
+})
+
+test('throws a Chinese generic error for non-success responses', async () => {
   const calls: FetchCall[] = []
   const fetchImpl = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     calls.push({ url: String(input), init })
@@ -143,6 +251,28 @@ test('throws a generic error for non-success responses', async () => {
   })
 
   await assert.rejects(() => client.login('employee@example.com', 'bad-password'), {
-    message: 'Gateway request failed'
+    message: '请求失败，请稍后重试'
+  })
+})
+
+test('throws the gateway validation message for failed auth actions', async () => {
+  const fetchImpl = async (): Promise<Response> =>
+    jsonResponse(
+      {
+        code: 'xboard_request_failed',
+        message: '邮箱已在系统中存在'
+      },
+      { status: 400 }
+    )
+  const client = new TianTiGatewayClient({
+    baseUrl: 'https://app.tianti.online',
+    platform: 'windows',
+    appVersion: '1.0.0',
+    deviceName: 'DESKTOP-001',
+    fetch: fetchImpl as typeof fetch
+  })
+
+  await assert.rejects(() => client.register('employee@example.com', 'secret-password', '123456'), {
+    message: '邮箱已在系统中存在'
   })
 })

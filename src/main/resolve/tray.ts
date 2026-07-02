@@ -1,14 +1,10 @@
 import { existsSync } from 'fs'
 import { extname } from 'path'
-import { app, clipboard, ipcMain, Menu, nativeImage, shell, Tray } from 'electron'
+import { app, clipboard, ipcMain, Menu, nativeImage, Tray } from 'electron'
 import { t } from 'i18next'
 import {
-  changeCurrentProfile,
   getAppConfig,
-  getControledMihomoConfig,
-  getProfileConfig,
-  patchAppConfig,
-  patchControledMihomoConfig
+  getControledMihomoConfig
 } from '../config'
 import { DEFAULT_MIHOMO_PORTS } from '../../shared/appConfig'
 import icoIcon from '../../../resources/icon.ico?asset'
@@ -21,25 +17,11 @@ import pngIconRed from '../../../resources/icon_red.png?asset'
 import pngIconGreen from '../../../resources/icon_green.png?asset'
 import templateIcon from '../../../resources/iconTemplate.png?asset'
 import {
-  mihomoChangeProxy,
-  mihomoCloseAllConnections,
-  mihomoGroupDelay,
-  mihomoGroups,
-  patchMihomoConfig,
   getTrayIconStatus,
   calculateTrayIconStatus
 } from '../core/mihomoApi'
-import { mainWindow, showMainWindow, triggerMainWindow } from '../window'
-import { dataDir, logDir, mihomoCoreDir, mihomoWorkDir } from '../utils/dirs'
-import { triggerSysProxy } from '../sys/sysproxy'
-import {
-  quitWithoutCore,
-  checkMihomoCorePermissions,
-  requestTunPermissions,
-  restartAsAdmin
-} from '../core/manager'
+import { showMainWindow, triggerMainWindow } from '../window'
 import { trayLogger } from '../utils/logger'
-import { floatingWindow, triggerFloatingWindow } from './floatingWindow'
 
 export let tray: Tray | null = null
 let trayMenu: Menu | null = null
@@ -50,351 +32,26 @@ type TrayImage = Electron.NativeImage | string
 const customTrayIconSize = 16
 const customTrayIconScaleFactors = [1, 1.25, 1.5, 2, 2.5, 3]
 
-export const buildContextMenu = async (): Promise<Menu> => {
-  // 添加调试日志
-  await trayLogger.debug('Current translation for tray.showWindow', t('tray.showWindow'))
-  await trayLogger.debug(
-    'Current translation for tray.hideFloatingWindow',
-    t('tray.hideFloatingWindow')
-  )
-  await trayLogger.debug(
-    'Current translation for tray.showFloatingWindow',
-    t('tray.showFloatingWindow')
-  )
-
-  const { mode, tun } = await getControledMihomoConfig()
-  const {
-    sysProxy,
-    envType = process.platform === 'win32' ? ['powershell'] : ['bash'],
-    autoCloseConnection,
-    proxyInTray = true,
-    showCurrentProxyInTray = false,
-    trayProxyGroupStyle = 'default',
-    triggerSysProxyShortcut = '',
-    showFloatingWindowShortcut = '',
-    showWindowShortcut = '',
-    triggerTunShortcut = '',
-    ruleModeShortcut = '',
-    globalModeShortcut = '',
-    directModeShortcut = '',
-    quitWithoutCoreShortcut = '',
-    restartAppShortcut = ''
-  } = await getAppConfig()
-  let groupsMenu: Electron.MenuItemConstructorOptions[] = []
-  if (proxyInTray && process.platform !== 'linux') {
-    try {
-      const groups = await mihomoGroups()
-      const groupItems: Electron.MenuItemConstructorOptions[] = groups.map((group) => {
-        const groupLabel = showCurrentProxyInTray ? `${group.name} | ${group.now}` : group.name
-
-        return {
-          id: group.name,
-          label: groupLabel,
-          type: 'submenu' as const,
-          submenu: [
-            {
-              id: `${group.name}-delay-test`,
-              label: t('tray.delayTest'),
-              type: 'normal' as const,
-              click: async (): Promise<void> => {
-                try {
-                  await mihomoGroupDelay(group.name, group.testUrl)
-                  mainWindow?.webContents.send('groupsUpdated')
-                } catch (error) {
-                  await trayLogger.error(`Failed to test proxy group delay: ${group.name}`, error)
-                }
-              }
-            },
-            { type: 'separator' as const },
-            ...group.all.map((proxy) => {
-              const delay = proxy.history.length
-                ? proxy.history[proxy.history.length - 1].delay
-                : -1
-              let displayDelay = `(${delay}ms)`
-              if (delay === -1) {
-                displayDelay = ''
-              }
-              if (delay === 0) {
-                displayDelay = '(Timeout)'
-              }
-              return {
-                id: proxy.name,
-                label: `${proxy.name}   ${displayDelay}`,
-                type: 'radio' as const,
-                checked: proxy.name === group.now,
-                click: async (): Promise<void> => {
-                  await mihomoChangeProxy(group.name, proxy.name)
-                  if (autoCloseConnection) {
-                    await mihomoCloseAllConnections()
-                  }
-                }
-              }
-            })
-          ]
-        }
-      })
-
-      if (trayProxyGroupStyle === 'submenu') {
-        groupsMenu = [
-          { type: 'separator' },
-          {
-            id: 'proxy-groups',
-            label: t('tray.proxyGroups'),
-            type: 'submenu',
-            submenu: groupItems
-          }
-        ]
-      } else {
-        groupsMenu = groupItems
-        groupsMenu.unshift({ type: 'separator' })
-      }
-    } catch {
-      // ignore
-      // 避免出错时无法创建托盘菜单
+const buildUserTrayContextMenuTemplate = (): Electron.MenuItemConstructorOptions[] => [
+  {
+    id: 'show',
+    label: t('tray.showWindow'),
+    type: 'normal',
+    click: (): void => {
+      showMainWindow()
     }
+  },
+  {
+    id: 'quit',
+    label: t('actions.quit.button'),
+    type: 'normal',
+    click: (): void => app.quit()
   }
-  const { current, items = [] } = await getProfileConfig()
+]
 
-  const contextMenu = [
-    {
-      id: 'show',
-      accelerator: showWindowShortcut,
-      label: t('tray.showWindow'),
-      type: 'normal',
-      click: (): void => {
-        showMainWindow()
-      }
-    },
-    {
-      id: 'show-floating',
-      accelerator: showFloatingWindowShortcut,
-      label: floatingWindow?.isVisible()
-        ? t('tray.hideFloatingWindow')
-        : t('tray.showFloatingWindow'),
-      type: 'normal',
-      click: async (): Promise<void> => {
-        await triggerFloatingWindow()
-      }
-    },
-    {
-      id: 'rule',
-      label: t('tray.ruleMode'),
-      accelerator: ruleModeShortcut,
-      type: 'radio',
-      checked: mode === 'rule',
-      click: async (): Promise<void> => {
-        await patchControledMihomoConfig({ mode: 'rule' })
-        await patchMihomoConfig({ mode: 'rule' })
-        mainWindow?.webContents.send('controledMihomoConfigUpdated')
-        mainWindow?.webContents.send('groupsUpdated')
-        ipcMain.emit('updateTrayMenu')
-        await updateTrayIcon()
-      }
-    },
-    {
-      id: 'global',
-      label: t('tray.globalMode'),
-      accelerator: globalModeShortcut,
-      type: 'radio',
-      checked: mode === 'global',
-      click: async (): Promise<void> => {
-        await patchControledMihomoConfig({ mode: 'global' })
-        await patchMihomoConfig({ mode: 'global' })
-        mainWindow?.webContents.send('controledMihomoConfigUpdated')
-        mainWindow?.webContents.send('groupsUpdated')
-        ipcMain.emit('updateTrayMenu')
-        await updateTrayIcon()
-      }
-    },
-    {
-      id: 'direct',
-      label: t('tray.directMode'),
-      accelerator: directModeShortcut,
-      type: 'radio',
-      checked: mode === 'direct',
-      click: async (): Promise<void> => {
-        await patchControledMihomoConfig({ mode: 'direct' })
-        await patchMihomoConfig({ mode: 'direct' })
-        mainWindow?.webContents.send('controledMihomoConfigUpdated')
-        mainWindow?.webContents.send('groupsUpdated')
-        ipcMain.emit('updateTrayMenu')
-        await updateTrayIcon()
-      }
-    },
-    { type: 'separator' },
-    {
-      type: 'checkbox',
-      label: t('tray.systemProxy'),
-      accelerator: triggerSysProxyShortcut,
-      checked: sysProxy.enable,
-      click: async (item): Promise<void> => {
-        const enable = item.checked
-        try {
-          await triggerSysProxy(enable)
-          await patchAppConfig({ sysProxy: { enable } })
-          mainWindow?.webContents.send('appConfigUpdated')
-          floatingWindow?.webContents.send('appConfigUpdated')
-        } catch {
-          // ignore
-        } finally {
-          ipcMain.emit('updateTrayMenu')
-          await updateTrayIcon()
-        }
-      }
-    },
-    {
-      type: 'checkbox',
-      label: t('tray.tun'),
-      accelerator: triggerTunShortcut,
-      checked: tun?.enable ?? false,
-      click: async (item): Promise<void> => {
-        const enable = item.checked
-        try {
-          if (enable) {
-            // 检查权限
-            try {
-              const hasPermissions = await checkMihomoCorePermissions()
-
-              if (!hasPermissions) {
-                if (process.platform === 'win32') {
-                  try {
-                    await restartAsAdmin()
-                    return
-                  } catch (error) {
-                    await trayLogger.error('Failed to restart as admin from tray', error)
-                    item.checked = false
-                    ipcMain.emit('updateTrayMenu')
-                    return
-                  }
-                } else {
-                  try {
-                    await requestTunPermissions()
-                  } catch (error) {
-                    await trayLogger.error('Failed to grant TUN permissions from tray', error)
-                    item.checked = false
-                    ipcMain.emit('updateTrayMenu')
-                    return
-                  }
-                }
-              }
-            } catch (error) {
-              await trayLogger.warn('Permission check failed in tray', error)
-              item.checked = false
-              ipcMain.emit('updateTrayMenu')
-              return
-            }
-
-            await patchControledMihomoConfig({ tun: { enable }, dns: { enable: true } })
-          } else {
-            await patchControledMihomoConfig({ tun: { enable } })
-          }
-          mainWindow?.webContents.send('controledMihomoConfigUpdated')
-          floatingWindow?.webContents.send('controledMihomoConfigUpdated')
-        } catch {
-          // ignore
-        } finally {
-          ipcMain.emit('updateTrayMenu')
-          await updateTrayIcon()
-        }
-      }
-    },
-    ...groupsMenu,
-    { type: 'separator' },
-    {
-      type: 'submenu',
-      label: t('tray.profiles'),
-      submenu: items.map((item) => {
-        return {
-          type: 'radio',
-          label: item.name,
-          checked: item.id === current,
-          click: async (): Promise<void> => {
-            if (item.id === current) return
-            await changeCurrentProfile(item.id)
-            mainWindow?.webContents.send('profileConfigUpdated')
-            ipcMain.emit('updateTrayMenu')
-            await updateTrayIcon()
-          }
-        }
-      })
-    },
-    { type: 'separator' },
-    {
-      type: 'submenu',
-      label: t('tray.openDirectories.title'),
-      submenu: [
-        {
-          type: 'normal',
-          label: t('tray.openDirectories.appDir'),
-          click: (): Promise<string> => shell.openPath(dataDir())
-        },
-        {
-          type: 'normal',
-          label: t('tray.openDirectories.workDir'),
-          click: (): Promise<string> => shell.openPath(mihomoWorkDir())
-        },
-        {
-          type: 'normal',
-          label: t('tray.openDirectories.coreDir'),
-          click: (): Promise<string> => shell.openPath(mihomoCoreDir())
-        },
-        {
-          type: 'normal',
-          label: t('tray.openDirectories.logDir'),
-          click: (): Promise<string> => shell.openPath(logDir())
-        }
-      ]
-    },
-    envType.length > 1
-      ? {
-          type: 'submenu',
-          label: t('tray.copyEnv'),
-          submenu: envType.map((type) => {
-            return {
-              id: type,
-              label: type,
-              type: 'normal',
-              click: async (): Promise<void> => {
-                await copyEnv(type)
-              }
-            }
-          })
-        }
-      : {
-          id: 'copyenv',
-          label: t('tray.copyEnv'),
-          type: 'normal',
-          click: async (): Promise<void> => {
-            await copyEnv(envType[0])
-          }
-        },
-    { type: 'separator' },
-    {
-      id: 'quitWithoutCore',
-      label: t('actions.lightMode.button'),
-      type: 'normal',
-      accelerator: quitWithoutCoreShortcut,
-      click: quitWithoutCore
-    },
-    {
-      id: 'restart',
-      label: t('actions.restartApp'),
-      type: 'normal',
-      accelerator: restartAppShortcut,
-      click: (): void => {
-        app.relaunch()
-        app.quit()
-      }
-    },
-    {
-      id: 'quit',
-      label: t('actions.quit.button'),
-      type: 'normal',
-      accelerator: 'CommandOrControl+Q',
-      click: (): void => app.quit()
-    }
-  ] as Electron.MenuItemConstructorOptions[]
-  return Menu.buildFromTemplate(contextMenu)
+export const buildContextMenu = async (): Promise<Menu> => {
+  await trayLogger.debug('Current translation for tray.showWindow', t('tray.showWindow'))
+  return Menu.buildFromTemplate(buildUserTrayContextMenuTemplate())
 }
 
 export async function createTray(): Promise<void> {

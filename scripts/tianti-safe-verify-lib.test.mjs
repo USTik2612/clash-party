@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
+import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { createSafeVerifyPlan } from './tianti-safe-verify-lib.mjs'
+import { createSafeVerifyPlan, runSafeVerifyPlan } from './tianti-safe-verify-lib.mjs'
 
 test('safe verify plan keeps local network state untouched by default', () => {
   const plan = createSafeVerifyPlan({
@@ -129,4 +130,77 @@ test('safe verify only applies forced TianTi safety flags to the smoke step', ()
   assert.equal(testStep.env.TIANTI_DISABLE_SYSTEM_PROXY_SYNC, 'false')
   assert.equal(smokeStep.env.TIANTI_DISABLE_AUTO_CORE_START, 'true')
   assert.equal(smokeStep.env.TIANTI_DISABLE_SYSTEM_PROXY_SYNC, 'true')
+})
+
+test('safe verify can add an explicit real TUN outbound smoke for disposable machines', () => {
+  const plan = createSafeVerifyPlan({
+    cwd: 'D:\\project\\VPS\\client-repos\\tianti-clash-party',
+    argv: [
+      '--real-tun-outbound-smoke',
+      '--baseline-ip',
+      '203.0.113.10',
+      '--outbound-ip-url',
+      'https://api.ipify.org?format=json',
+      '--evidence',
+      'D:\\evidence\\tun-outbound.log'
+    ],
+    baseEnv: {},
+    sandboxRoot: 'D:\\tmp\\tianti-real-tun',
+    platform: 'win32'
+  })
+
+  const realTunStep = plan.steps.find((step) => step.name === 'real tun outbound smoke')
+
+  assert.ok(realTunStep)
+  assert.equal(plan.realTunOutboundSmoke, true)
+  assert.equal(plan.env.TIANTI_DISABLE_AUTO_CORE_START, 'false')
+  assert.equal(plan.env.TIANTI_DISABLE_SYSTEM_PROXY_SYNC, 'true')
+  assert.equal(realTunStep.args.includes('--launch'), true)
+  assert.equal(realTunStep.args.includes('--allow-core-start'), true)
+  assert.equal(realTunStep.args.includes('--timeout-ms'), true)
+  assert.equal(realTunStep.env.TIANTI_SMOKE_LOG_PATH, 'D:\\evidence\\tun-outbound.log')
+  assert.match(realTunStep.env.TIANTI_SMOKE_ACTIONS_JSON, /"label":"enable-rule-tun"/)
+  assert.match(realTunStep.env.TIANTI_SMOKE_ACTIONS_JSON, /"label":"rule-tun-outbound-ip"/)
+  assert.match(realTunStep.env.TIANTI_SMOKE_ACTIONS_JSON, /"label":"switch-global-mode"/)
+  assert.match(realTunStep.env.TIANTI_SMOKE_ACTIONS_JSON, /"label":"global-tun-outbound-ip"/)
+  assert.match(realTunStep.env.TIANTI_SMOKE_ACTIONS_JSON, /"notEquals":"203.0.113.10"/)
+  assert.match(realTunStep.env.TIANTI_SMOKE_ACTIONS_JSON, /"https:\/\/api\.ipify\.org\?format=json"/)
+})
+
+test('real TUN outbound smoke requires an explicit baseline IP', () => {
+  assert.throws(
+    () =>
+      createSafeVerifyPlan({
+        cwd: '/repo',
+        argv: ['--real-tun-outbound-smoke'],
+        baseEnv: {},
+        sandboxRoot: '/tmp/safe'
+      }),
+    /--baseline-ip is required/
+  )
+})
+
+test('safe verify runner can execute a bounded child step', async () => {
+  const sandboxRoot = path.join(os.tmpdir(), `tianti-safe-runner-${process.pid}`)
+  const env = {
+    APPDATA: path.join(sandboxRoot, 'appdata'),
+    LOCALAPPDATA: path.join(sandboxRoot, 'localappdata'),
+    TIANTI_USER_DATA_DIR: path.join(sandboxRoot, 'userdata'),
+    TEMP: path.join(sandboxRoot, 'tmp'),
+    TMP: path.join(sandboxRoot, 'tmp')
+  }
+
+  await runSafeVerifyPlan({
+    cwd: process.cwd(),
+    sandboxRoot,
+    env,
+    steps: [
+      {
+        name: 'bounded node step',
+        command: process.execPath,
+        args: ['-e', 'process.exit(0)'],
+        env: process.env
+      }
+    ]
+  })
 })
